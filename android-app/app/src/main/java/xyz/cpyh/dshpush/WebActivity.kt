@@ -1261,6 +1261,9 @@ class WebActivity : Activity() {
                 "bwCmpClean();bwCmpFix();setTimeout(bwCmpFix,400);setTimeout(bwCmpFix,1500);" +
                 "setInterval(bwCmpFix,700);}" +
                 "})();", null)
+                    // HTML 预览兜底（v1.34.17，见 docFrameJs 注释）：DSH 的预览用 blob: iframe，
+                    // Android WebView 不加载这种帧 ⇒ 改写成 srcdoc。自带 observer，晚开的 tab 也补得上。
+                    view?.evaluateJavascript(docFrameJs(), null)
                     // 网页玻璃化（v1.25.1）：全屏画布全透，卡片/侧栏/气泡降为 45% 半透
                     // 注意（v1.32.6）：大容器(>50%视口)必须走 else 的**互斥**分支设 transparent——
                     // 这是壁纸能透出来的唯一原因。v1.32.5 重构 skipBg 时丢了 else，
@@ -2332,6 +2335,32 @@ class WebActivity : Activity() {
             "(function(){var d=document.getElementById('$id');if(d)d.remove();return 1;})()"
         }
     }
+
+    /**
+     * HTML 预览的 blob: 兜底（v1.34.17，用户 2026-11-28「dsh-push 突然无法打开 HTML」）。
+     * DSH 0.2.2 的「文档预览」在「显示代码工作视图」开启时，把 HTML 打包成引导文档后以
+     * iframe src=blob: 呈现；桌面 Chromium 正常，但 **Android WebView 不把 blob: 当 iframe
+     * 文档加载**——静默失败，不触发 load、控制台连报错都没有 ⇒ 预览面板只剩全黑空白。
+     * 实测判据（模拟器 WebView 133.0.6943.137，App 内 CDP 三格对照）：
+     *   A blob: + sandbox=allow-scripts ⇒ 永不 load（空白）
+     *   B srcdoc + sandbox=""          ⇒ 正常
+     *   C blob:（不带 sandbox）        ⇒ 同样不 load ⇒ 与 sandbox 无关，是 WebView 不支持 blob 帧
+     * 修法：父文档与 blob 同源 ⇒ fetch 回文本改写成 srcdoc（sandbox 原样保留）。同一个
+     * WebView 里用真载荷（36 KB 引导文档）验证过：改完完整渲染、SMIL 动画照跑。
+     * 只认 DSH 自己打的 [data-html-preview] 标记；__bwDoc 是幂等闸门——我们自己改 src
+     * 也会触发那个 observer，没有它就自激。
+     */
+    private fun docFrameJs(): String =
+        "(function(){if(window.__bwDocFix)return;window.__bwDocFix=1;" +
+        "function fix(){var fs=document.querySelectorAll('iframe[data-html-preview]'),i,f,s;" +
+        "for(i=0;i<fs.length;i++){f=fs[i];if(f.__bwDoc)continue;s=f.getAttribute('src')||'';" +
+        "if(s.indexOf('blob:')!==0)continue;f.__bwDoc=1;" +
+        "(function(el,url){fetch(url).then(function(r){return r.text();}).then(function(t){" +
+        "el.removeAttribute('src');el.setAttribute('srcdoc',t);}).catch(function(){});})(f,s);}}" +
+        "try{new MutationObserver(function(){fix();}).observe(document.documentElement," +
+        "{childList:true,subtree:true,attributes:true,attributeFilter:['src','srcdoc']});}catch(e){}" +
+        "fix();var n=0,t=setInterval(function(){fix();if(++n>60)clearInterval(t);},500);" +
+        "setInterval(function(){if(!document.hidden)fix();},2500);})()"
 
     /** 切对话用的 JS：只写 location.hash，host-plugin 的 revealFromHash 认这个形态（v1.34.13）。 */
     private fun hashJs(sess: String): String = "location.hash='" + sess + "'"
