@@ -1269,8 +1269,10 @@ class WebActivity : Activity() {
                     // （Chrome 106 起才支持；用户 iQOO 13 的 vivo 系统 WebView 走 async 必 onError）直接
                     // setState('failed') 落到占位文案——图本身首帧是能解的。该面板是 DSH 前端画的、官方包
                     // 改不动，修法归我们注入层：认 surface 仍 hidden 且 img.naturalWidth===0 的失败/loading 态
-                    // （loading 重试无害），改 decoding='auto' + 同 URL 追加 bwapng=1 重发；load 成功后官方
-                    // React 自己回 ready 显示（React 只 diff prop 与 prevProps，不会把我们改的 src 还原）。
+                    // （loading 重试无害），改 decoding='auto'、removeAttribute('src') 后**原 URL 重设**再解一次；
+                    // load 成功后官方 React 自己回 ready 显示（React 只 diff prop 与 prevProps，不会把
+                    // 我们改的 src/decoding 还原）。⚠️ 别给 src 追加 query——预览 src 是 blob:（官方
+                    // ImageBody createObjectURL），blob:?x=1 是非法 URL，1.34.18 真机就这么白修的（§7.66.1）。
                     // 1.6s 后解码宽仍 0（核真不支持 APNG）就把 [role=alert] 文案改成「请用 GIF/WebP」具体提示。
                     // 自带 observer，晚开的 tab / 切走的预览面板补得上。
                     view?.evaluateJavascript(apngFixJs(), null)
@@ -2381,8 +2383,11 @@ class WebActivity : Activity() {
         "return null;}" +
         "function retry(s){var img=s.querySelector('img');if(!img)return;" +
         "var src=img.currentSrc||img.src;if(!src||src.indexOf('data:')===0)return;" +
-        "img.__bwApng=1;var sep=src.indexOf('?')>=0?'&':'?';" +
-        "try{img.decoding='auto';img.removeAttribute('src');img.src=src+sep+'bwapng=1';}catch(e){}" +
+        "img.__bwApng=1;" +
+        "try{img.decoding='auto';img.removeAttribute('src');" +
+        "setTimeout(function(){img.src=src;},30);}catch(e){}" +
+        // src 是 blob:（官方 ImageBody createObjectURL），blob URL 加 query 会失效 ⇒ 只能原 URL 重设
+        // 触发重新解码（removeAttribute+跨任务重置必走一遍解码管线，1.34.19 修 1.34.18 的空修）
         "setTimeout(function(){if((img.naturalWidth|0)>0)return;var a=alertOf(s);" +
         "if(a)a.textContent='这个动图（APNG）本机 WebView 解不了，请用 GIF/WebP 版本，或在电脑上看';},1600);}" +
         "function scan(){var ss=document.querySelectorAll('div[data-document-zoom-surface]');" +
