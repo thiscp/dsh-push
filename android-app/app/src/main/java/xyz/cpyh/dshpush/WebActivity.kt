@@ -1264,6 +1264,16 @@ class WebActivity : Activity() {
                     // HTML 预览兜底（v1.34.17，见 docFrameJs 注释）：DSH 的预览用 blob: iframe，
                     // Android WebView 不加载这种帧 ⇒ 改写成 srcdoc。自带 observer，晚开的 tab 也补得上。
                     view?.evaluateJavascript(docFrameJs(), null)
+                    // APNG 预览修复（v1.34.18，DSH 侧栏文档预览「无法显示这张图片」）：
+                    // 官方 ImageBody 用 <img decoding='async' onLoad onError>，不支持 APNG **异步**解码的核
+                    // （Chrome 106 起才支持；用户 iQOO 13 的 vivo 系统 WebView 走 async 必 onError）直接
+                    // setState('failed') 落到占位文案——图本身首帧是能解的。该面板是 DSH 前端画的、官方包
+                    // 改不动，修法归我们注入层：认 surface 仍 hidden 且 img.naturalWidth===0 的失败/loading 态
+                    // （loading 重试无害），改 decoding='auto' + 同 URL 追加 bwapng=1 重发；load 成功后官方
+                    // React 自己回 ready 显示（React 只 diff prop 与 prevProps，不会把我们改的 src 还原）。
+                    // 1.6s 后解码宽仍 0（核真不支持 APNG）就把 [role=alert] 文案改成「请用 GIF/WebP」具体提示。
+                    // 自带 observer，晚开的 tab / 切走的预览面板补得上。
+                    view?.evaluateJavascript(apngFixJs(), null)
                     // 网页玻璃化（v1.25.1）：全屏画布全透，卡片/侧栏/气泡降为 45% 半透
                     // 注意（v1.32.6）：大容器(>50%视口)必须走 else 的**互斥**分支设 transparent——
                     // 这是壁纸能透出来的唯一原因。v1.32.5 重构 skipBg 时丢了 else，
@@ -2361,6 +2371,29 @@ class WebActivity : Activity() {
         "{childList:true,subtree:true,attributes:true,attributeFilter:['src','srcdoc']});}catch(e){}" +
         "fix();var n=0,t=setInterval(function(){fix();if(++n>60)clearInterval(t);},500);" +
         "setInterval(function(){if(!document.hidden)fix();},2500);})()"
+
+    /** APNG 预览修复（v1.34.18）：官方 ImageBody 因 async 解码失败落到「无法显示这张图片」时，
+     *  改 decoding='auto' 重试；仍失败把 [role=alert] 改成具体格式提示。机理见调用处注释。 */
+    private fun apngFixJs(): String =
+        "(function(){if(window.__bwApngFix)return;window.__bwApngFix=1;" +
+        "function alertOf(s){var h=s.parentElement;if(!h)return null;var ks=h.children;" +
+        "for(var k=0;k<ks.length;k++){try{if(ks[k].getAttribute&&ks[k].getAttribute('role')==='alert')return ks[k];}catch(e){}}" +
+        "return null;}" +
+        "function retry(s){var img=s.querySelector('img');if(!img)return;" +
+        "var src=img.currentSrc||img.src;if(!src||src.indexOf('data:')===0)return;" +
+        "img.__bwApng=1;var sep=src.indexOf('?')>=0?'&':'?';" +
+        "try{img.decoding='auto';img.removeAttribute('src');img.src=src+sep+'bwapng=1';}catch(e){}" +
+        "setTimeout(function(){if((img.naturalWidth|0)>0)return;var a=alertOf(s);" +
+        "if(a)a.textContent='这个动图（APNG）本机 WebView 解不了，请用 GIF/WebP 版本，或在电脑上看';},1600);}" +
+        "function scan(){var ss=document.querySelectorAll('div[data-document-zoom-surface]');" +
+        "for(var i=0;i<ss.length;i++){var s=ss[i];if(!s.hasAttribute('hidden'))continue;" +
+        "var img=s.querySelector('img');if(!img||img.__bwApng)continue;" +
+        "if(img.complete&&(img.naturalWidth|0)>0)continue;retry(s);}}" +
+        "try{new MutationObserver(function(){if(window.__bwApngT)return;" +
+        "window.__bwApngT=setTimeout(function(){window.__bwApngT=0;scan();},350);})" +
+        ".observe(document.documentElement,{childList:true,subtree:true,attributes:true," +
+        "attributeFilter:['hidden','src','srcdoc']});}catch(e){}" +
+        "scan();setTimeout(scan,600);setTimeout(scan,2000);})()"
 
     /** 切对话用的 JS：只写 location.hash，host-plugin 的 revealFromHash 认这个形态（v1.34.13）。 */
     private fun hashJs(sess: String): String = "location.hash='" + sess + "'"
