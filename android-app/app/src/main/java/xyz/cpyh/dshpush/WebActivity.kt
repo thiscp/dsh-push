@@ -229,7 +229,30 @@ class WebActivity : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
-    companion object { private const val REQ_FILE = 119 }
+    companion object {
+        private const val REQ_FILE = 119
+
+        /**
+         * 主题热切换（v1.34.20，用户 2026-12-10 反馈）：
+         * 本窗口是 singleTask + 「关闭 = 退后台保温」（leaveWarm），主页换主题时 MainActivity 的
+         * recreate() 只重建主页那一层；这层保温窗口的 setTheme / 壁纸 / 立绘 / 顶栏配色 /
+         * WebView 暗色档（forceDark）全都还停在**旧主题那次 onCreate**的结果里 ⇒ 用户看到的是
+         * 「主页换好了，进设备网页没换，只有彻底退出 App 再进来才换」。
+         *
+         * 换主题是极低频动作，正确做法是**把保温实例直接结束**：下次点设备卡 / 点推送都走
+         * 全新 onCreate，主题、壁纸、注入与暗色档一次到位。
+         * ※ 刻意不用 recreate()：singleTask 的 recreate 复用的是**启动时那条 intent**，
+         *   可能把用户刚点的那台设备换成更早的地址。
+         */
+        private var live: java.lang.ref.WeakReference<WebActivity>? = null
+
+        /** 主页换完主题后调用：结束保温中的网页窗口（它不在前台，用户看不到任何变化）。 */
+        fun dropWarmForTheme() {
+            val a = live?.get() ?: return
+            if (a.isFinishing) return
+            a.runOnUiThread { if (!a.isFinishing) a.finish() }
+        }
+    }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -256,6 +279,8 @@ class WebActivity : Activity() {
         // 同全家规矩：setTheme 必须在 super.onCreate 之前（Android 16）
         setTheme(ThemePrefs.themeRes(this))
         super.onCreate(savedInstanceState)
+        // v1.34.20：登记保温实例，供主页换主题时把它结束掉（见 companion 的 dropWarmForTheme）
+        live = java.lang.ref.WeakReference(this)
         // 从消息通知「打开 DSH」进来 → 该条消息视为已读（v1.18.0）
         markMsgRead(intent)
 
@@ -2710,6 +2735,7 @@ class WebActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (live?.get() === this) live = null
         cancelRetry()   // 关窗后别再排期加载（v1.32.8）
         netCallback?.let { cb ->
             try {

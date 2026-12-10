@@ -671,10 +671,16 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.theme_title)
             .setSingleChoiceItems(ThemePrefs.NAMES, ThemePrefs.current(this)) { d, which ->
+                val changed = ThemePrefs.current(this) != which
                 ThemePrefs.set(this, which)
                 d.dismiss()
                 // 通知/渠道色跟随新主题，界面立即重建换装
                 startForegroundService(Intent(this, PushService::class.java).setAction("reload"))
+                // v1.34.20（用户 2026-12-10）：「关闭 = 退后台保温」的网页窗口不会跟着换装——
+                // 它是 singleTask，recreate() 只重建主页这一层，那层窗口的壁纸/立绘/顶栏配色/
+                // WebView 暗色档都停在旧主题。⇒ 换主题时把保温实例结束掉，下次进设备走
+                // 全新 onCreate（用户原话：只有彻底退出 App 再进来才会变）。
+                if (changed) WebActivity.dropWarmForTheme()
                 recreate()
             }
             .setNegativeButton("算了") { d, _ -> d.dismiss() }
