@@ -12,6 +12,8 @@
 
 | 字段 | 值 |
 |---|---|
+| **🚧 App v1.34.23 / 183 已发布，待用户真机验收：回退 pose 动画素材（33 帧原样，APK 回到 16.9MB）——保留 onTrimMemory + 死锚点清理** | 用户 1.34.22 反馈「感觉效果没之前好，只是立绘的帧率应该不影响我们APP的性能吧」⇒ 帧率只影响那支动画自身顺滑度（33→17 帧 ≈ 12→6fps），不是 App 运行时性能项；1.34.22 省的是 APK 体积。1.34.23 把 6 张 res/raw/pose_anim_*.webp 恢复成 1.34.21 的 33 帧原素材（逐字节相同），删 tools/shrink_pose_anim.py；onTrimMemory 与死锚点清理保留。发版 `release-fast -Version 1.34.23 -VersionCode 183`。详见 §7.71。 |
+| **⚠️ App v1.34.22 / 182 已发布：用户反馈「感觉效果没之前好」→ 1.34.23 回退 pose 动画；onTrimMemory + 死锚点清理 保留** | 1.34.21 验收通过后继续审计优化。① 6 张「活立绘」动画 WebP 占 12.2MB/16.9MB → 隔帧 33→17、duration 84→168ms、q80、method 6 → 12,037,092 → 5,510,454 B（省 6.53MB）——**用户 1.34.22 反馈「感觉效果没之前好」⇒ 1.34.23 已回退**。② `WebActivity.onTrimMemory`：RUNNING_LOW/CRITICAL/COMPLETE 时丢掉非当前页 WebView（保留屏幕页；UI_HIDDEN 不触发）。③ 删掉 14 个 v1.32 时代 CSS-module 哈希锚点（0.2.2/0.3.0 lib 实测 0 命中，死代码）。headless 复跑 0.45↔0.92 / z90↔auto 全过、无 JS 异常。发版 `release-fast -Version 1.34.22 -VersionCode 182`。详见 §7.70。 |
 | **✅ App v1.34.21 / 181 已发布，用户真机验收（2026-12-22「安装了最新版，好像没问题」）：DSH 0.3.0 Web 注入层锚点修复（侧栏根结构定位 + data-sidebar-collapsed + 展开重跑 observer）** | 2026-12-22 审计 DSH 0.3.0-rc.4：注入层能跑但 3 处错位。① `bwPanelBg()` 按 `bwPrefix()` 找 `[class*='pI_x6G_root']`，侧栏根却是 `hHd-Xa_root`（不同 CSS-module 前缀）→ 回退 `bwFpSb()` 挑中 `wSkVaW_scrollBody@358`，`__bwBgEl=null`、玻璃 alpha 没落到根上。② 0.2.2 起就没有 `_collapsed` 类，`[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol']{z-index:90}` 早失效（收起态右面板可能被 z=80 的 sidebarCol 盖住）。③ 展开只改 frame 的 `data-sidebar-*`、不改根 class → `bwPanelBg` 的 observer 不触发。修法（WebActivity.kt 4 处）：结构定位 `[class*='_sidebarCol']>*>[class*='_root']`；exp 读 frame 的 `data-sidebar-collapsed`；右面板规则追加 `[data-sidebar-collapsed]` 选择器；新增 body 子树属性观察器（data-sidebar-collapsed/drawer）→ `bwPanelBg()`。顺手：OkHttp `dispatcher.maxRequestsPerHost=64`、`allowBackup=false`。headless 360×720 实测：收起 0.45/z90 → 展开 0.92/zauto → 收起 0.45/z90，全程无 JS 异常。发版 `release-fast -Version 1.34.21 -VersionCode 181`。详见 §7.69。 |
 | **✅ App v1.34.20 / 180 已发布，用户真机验收通过（2026-12-11 08:56「验证通过」）：换主题后「进设备网页」不换装——把保温中的网页窗口结束掉，下次进设备走全新 onCreate** | 用户 2026-12-10 报「在 APP 主页设置主题后，进入对应设备后网页主题没有变化，只有完全退出 APP 后重新进去才会变」。根因：`WebActivity` 是 `singleTask` + 「关闭 = 退后台保温」（`leaveWarm` 只把 MainActivity `REORDER_TO_FRONT`，网页窗口与 WebView 全留在任务栈下一层），而 `MainActivity.showThemePicker()` 里那次 `recreate()` **只重建主页这一层** ⇒ 保温窗口的 `setTheme`、壁纸 ImageView、52% 立绘、顶栏配色与 `settings.forceDark`（`buildPage` 里按主题定值）全都停在旧主题那次 `onCreate`。修法（2 文件 34 行）：`WebActivity` companion 记一个 `WeakReference` 保温实例 + `dropWarmForTheme()`；`showThemePicker` 里主题**真的变了**才先 `finish()` 它，再 `recreate()` 主页 ⇒ 下次点设备卡 / 点推送都走全新 `onCreate`，主题/壁纸/注入/暗色档一次到位。刻意**不**用 `recreate()` 重建网页窗口：`singleTask` 的 recreate 复用的是**启动时那条 intent**，可能把用户刚点的那台设备换回更早的地址。代价：换主题后第一次进网页是全量重载（用户此前本来也得彻底退 App 才换，等价）。`onDestroy` 清引用，同一主题重选不触发。发版 `release-fast -Version 1.34.20 -VersionCode 180`。详见 §7.68。 |
 | **✅ App v1.34.19 / 179 已发布：1.34.18 的 APNG 预览修复真机无效（预览 src 是 blob:，URL 不能追加 query），重试改「原 URL 重设」** | 真机截图：文案已换成新提示但图仍不出 ⇒ auto 重试也失败。复核官方包源码找到第二层真因：ImageBody 是 `content.kind==='bytes'` ⇒ `new File([data],name,{type:mediaType})` ⇒ **`URL.createObjectURL`** ⇒ img.src 是 **`blob:` URL**，而 1.34.18 给它追加了 `?bwapng=1`——**带 query 的 blob URL 非法**，重试必死（用户内核能不能解 APNG 当时根本没测到）。修法一行级：`removeAttribute('src')` + 30ms 后**原 URL 重设**。模拟器 CDP 三格验机（geom-matrix 冷开口径，自造 4 帧 64×64 APNG）：A `blob:`+query→**error**（复现 bug）、B 纯 blob→**ok:64x64**、C remove+重设→**RELOADED loads=2**（重设必触发解码管线、onLoad 再火=App 侧官方回 ready）。发布 `release-fast -Version 1.34.19 -VersionCode 179 -NoNotify`，apk 16,937,297 B 线上两端点 sha256 一致，中文通知补发。**真机验收（2026-11-30 用户截图+确认）：只剩新提示 ⇒ 这台 vivo 核连 sync 路径都真解不了 APNG，定论**；提示文案即最终态，手机看 dog-run.webp/GIF。详见 §7.67。 |
@@ -4871,5 +4873,17 @@ S1 进 A → S2 切 B（`reload host=<tailnet-work>:3080`）→ S3 回 A（`relo
 - 未跑模拟器（首轮口径）。
 
 ### 四、发版
-- 待填：release-fast.ps1 -Version 1.34.22 -VersionCode 182 的结果。
+- `release-fast.ps1 -Version 1.34.22 -VersionCode 182 -NoNotify` → vm1 gradle 40s → apk **10,411,325 B**（16,937,889 → 10,411,325，-6.53MB）→ 线上 `?v=182` 200 + sha256 `285568a8…` 一致 → blog 同步 → 公开镜像 **95a240c**（gitee/github/origin/main 四处一致）→ 中文更新通知手动补发 `sbD1fTvXAZHy`。
+- 提交 `c7b2c5c`。真机验收待用户。
+
+### 五、回退（1.34.23，2026-12-22）
+- 用户 1.34.22 反馈「感觉效果没之前好」⇒ 动画素材恢复 33 帧原样（见 §7.71）；本节的 onTrimMemory 与死锚点清理保留。
+
+## §7.71 回退 pose 动画瘦身（App 1.34.23 / 183，2026-12-22）
+
+- 用户 1.34.22 真机反馈：「感觉效果没之前好，只是立绘的帧率应该不影响我们APP的性能吧」。
+- 确认：动画帧率只影响那支「活立绘」动画本身的顺滑度（33→17 帧 ≈ 12fps→6fps），**不是 App 运行时性能项**；1.34.22 那轮省的是 APK 体积（16.9→10.4MB，下载/安装）。
+- 处理：1.34.23 把 6 张 `res/raw/pose_anim_*.webp` 恢复成 1.34.21 的 33 帧原始素材（逐字节相同），删掉 `tools/shrink_pose_anim.py`；保留 onTrimMemory 与死锚点清理（与动画无关）。
+- openspec change 2026-12-22-app-size-memory-diet 已改写：标注动画压缩已回退。
+- 版本 1.34.23 / 183 → 待填 release 结果。
 

@@ -2,16 +2,6 @@
 
 ## ADDED Requirements
 
-### Requirement: 活立绘动画 WebP SHALL 保持观感的前提下控制体积
-
-`res/raw/pose_anim_*.webp` 六张动画 SHALL 维持 422×760 与无缝循环（loop=0），帧数与每帧时长 MAY 调整以降低 APK 体积，
-但 SHALL NOT 改变画面内容/透明通道；重压后 SHALL 通过 PIL 逐帧解码验证帧数、尺寸与首末帧差异可接受。
-
-#### Scenario: 33 帧 → 17 帧后仍是合法动画 WebP
-
-- **WHEN** 运行 `tools/shrink_pose_anim.py` 后检查 `res/raw/pose_anim_maid.webp`
-- **THEN** n_frames=17、422×760、ANMF duration=168ms（总 2856ms）；与源帧的平均绝对差 0.9–2.4/255
-
 ### Requirement: 系统内存吃紧时 SHALL 先丢后台保温的 WebView
 
 WebActivity SHALL 覆写 onTrimMemory：在 TRIM_MEMORY_RUNNING_LOW / RUNNING_CRITICAL / COMPLETE 时销毁所有非当前页的
@@ -31,3 +21,12 @@ WebView 并移出 pages；当前页 MUST 保留。TRIM_MEMORY_UI_HIDDEN MUST NOT
 
 - **WHEN** 删除 14 个死锚点后跑 `extract-injected-js.mjs --all` 与 headless 展开/收起
 - **THEN** 两段 SYNTAX_OK；收起 alpha 0.45 / 展开 0.92 / rightbarCol z 90↔auto；无 JS 异常
+
+### Requirement: 活立绘动画 SHALL 保持原 33 帧素材（1.34.23 回退）
+
+`res/raw/pose_anim_*.webp` SHALL 与 1.34.21 的 33 帧原素材逐字节一致；隔帧重压方案 MUST NOT 再用于发布。
+
+#### Scenario: 1.34.23 动画素材回退
+
+- **WHEN** 比较 1.34.23 与 1.34.21 的 `res/raw/pose_anim_*.webp`
+- **THEN** 6 张文件逐字节相同（33 帧 × 84ms，422×760）
