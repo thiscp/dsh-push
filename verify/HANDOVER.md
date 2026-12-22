@@ -12,7 +12,8 @@
 
 | 字段 | 值 |
 |---|---|
-| **🚧 App v1.34.25 / 185 已发布，待用户真机验收：注入 JS 清理（9 处旧哈希判据删除）+ F4 会话切换补 __bwCmpFixTick + F3 纱罩 expando 缓存** | 1.34.24 验收通过后的清理轮：inject_narrow.js 删 `_2H3hWW_root` 3 处兜底（结构选择器已是主路）+ pointerdown 改 __bwSbEl + bwSess 检测会话变化时调 __bwCmpFixTick（F4 空白草稿切会话缺口）；inject_glass.js 删 isOv/isSb/skipBg/backdrop 里旧哈希判据 + updVeil 改 v.__dshVeilBg expando（F3）。语法闸 SYNTAX_OK；headless 0.45↔0.92 / z90↔auto / sb=hHd-Xa_root@280 / 无异常；bench idle 8s 0.9ms、direct 1.8ms、diagOn genDelta 0。发版 release-fast -Version 1.34.25 -VersionCode 185。详见 §7.74。 |
+| **🚧 App v1.34.26 / 186 已发布，待用户真机验收：悬浮鲸鱼钮图标错乱修复——只从 `[data-slot=sidebar.brand.mark]` 克隆 logo，找不到就保留 🐳 并 400ms×20 重试** | 用户报遗留问题：打开 APP 进某台 DSH 加载慢时悬浮按钮图标错误（截图显示的是账号头像「m」）。根因：`bwFab()` 的 logo 克隆用 `sc.querySelector('img')||sc.querySelector('svg')`——慢加载时品牌标 slot 还没渲染，先找到的是 sidebar.settings 里的账号头像 img；且 `f.__bwLogo=1` 后不再重试。修：只认 `[data-slot='sidebar.brand.mark'] svg,img`；找不到保持 🐳 + `f.__bwLogoTry` 400ms 重试 ≤20 次（8s）。headless 模拟（清空 brand mark + 假头像 img）：fab 保持 🐳 无 img；恢复 brand mark 后 1.2s 内克隆到正确 svg；正常路径 hasSvg=true。发版 release-fast -Version 1.34.26 -VersionCode 186。详见 §7.75。 |
+| **✅ App v1.34.25 / 185 已发布，用户验收（2026-12-22「升级了最新版，似乎没什么问题」）：注入 JS 清理（9 处旧哈希判据删除）+ F4 会话切换补 __bwCmpFixTick + F3 纱罩 expando 缓存** | 1.34.24 验收通过后的清理轮：inject_narrow.js 删 `_2H3hWW_root` 3 处兜底（结构选择器已是主路）+ pointerdown 改 __bwSbEl + bwSess 检测会话变化时调 __bwCmpFixTick（F4 空白草稿切会话缺口）；inject_glass.js 删 isOv/isSb/skipBg/backdrop 里旧哈希判据 + updVeil 改 v.__dshVeilBg expando（F3）。语法闸 SYNTAX_OK；headless 0.45↔0.92 / z90↔auto / sb=hHd-Xa_root@280 / 无异常；bench idle 8s 0.9ms、direct 1.8ms、diagOn genDelta 0。发版 release-fast -Version 1.34.25 -VersionCode 185。详见 §7.74。 |
 | **✅ App v1.34.24 / 184 已发布，用户验收通过（2026-12-22「验收通过」）：注入层性能优化（apply 增量脏扫 + 定时器事件化）+ 注入 JS 迁 assets（WebActivity 2733→1415 行）** | 团队 dsh-push-13424-perf（perf-analyst→developer→verifier）5 任务全完成；Agency 专家：Software Architect 评审 assets 迁移、Frontend Developer 3 条 perf 建议（落盘 261222-dsh-push-audit\expert-*.md）。① apply 拆 processEl + applyIncremental（纯新增脏扫；removed/resize/侧栏根/cbmT/2s 对账→全扫；bulk>200→全扫 F1）；observer 改 flushDirty。② cbmDone 认 __dshWhy==='bg15'；dshDiag 仅开启时 interval + observer 忽略 HUD；bwCmpFix 事件化。③ 注入 JS 迁 assets/inject_narrow.js 22932B + inject_glass.js 20309B（__DSH_DIAG_ON__ 占位符），WebActivity 2733→1415 行；extract-injected-js 重写。headless：8 批 39→15.2–15.8ms、idle 16.4→2.5–3.0ms、diagOn apply 8→0、bulk3000 66.9→21.7–28.7ms 全量。发版 `release-fast -Version 1.34.24 -VersionCode 184`。详见 §7.72。 |
 | **🚧 App v1.34.23 / 183 已发布，待用户真机验收：回退 pose 动画素材（33 帧原样，APK 回到 16.9MB）——保留 onTrimMemory + 死锚点清理** | 用户 1.34.22 反馈「感觉效果没之前好，只是立绘的帧率应该不影响我们APP的性能吧」⇒ 帧率只影响那支动画自身顺滑度（33→17 帧 ≈ 12→6fps），不是 App 运行时性能项；1.34.22 省的是 APK 体积。1.34.23 把 6 张 res/raw/pose_anim_*.webp 恢复成 1.34.21 的 33 帧原素材（逐字节相同），删 tools/shrink_pose_anim.py；onTrimMemory 与死锚点清理保留。发版 `release-fast -Version 1.34.23 -VersionCode 183`。详见 §7.71。 |
 | **⚠️ App v1.34.22 / 182 已发布：用户反馈「感觉效果没之前好」→ 1.34.23 回退 pose 动画；onTrimMemory + 死锚点清理 保留** | 1.34.21 验收通过后继续审计优化。① 6 张「活立绘」动画 WebP 占 12.2MB/16.9MB → 隔帧 33→17、duration 84→168ms、q80、method 6 → 12,037,092 → 5,510,454 B（省 6.53MB）——**用户 1.34.22 反馈「感觉效果没之前好」⇒ 1.34.23 已回退**。② `WebActivity.onTrimMemory`：RUNNING_LOW/CRITICAL/COMPLETE 时丢掉非当前页 WebView（保留屏幕页；UI_HIDDEN 不触发）。③ 删掉 14 个 v1.32 时代 CSS-module 哈希锚点（0.2.2/0.3.0 lib 实测 0 命中，死代码）。headless 复跑 0.45↔0.92 / z90↔auto 全过、无 JS 异常。发版 `release-fast -Version 1.34.22 -VersionCode 182`。详见 §7.70。 |
@@ -4951,5 +4952,31 @@ S1 进 A → S2 切 B（`reload host=<tailnet-work>:3080`）→ S3 回 A（`relo
 - bench 重跑：direct 中位 1.8ms；idle 8s 仅 bwQrChk 0.1ms + bwSess 0.8ms（20 calls）；diagOn genDelta 0、8 次 3.5ms。
 
 ### 四、发版
+- `release-fast.ps1 -Version 1.34.25 -VersionCode 185 -NoNotify` → vm1 gradle 27s → apk **16,942,278 B** → 线上 `?v=185` 200 + sha256 `1fd04208…` 一致 → blog 同步 → 公开镜像 **2e2551e** → 中文通知手动补发 `0plklctLWXGK`。
+- 提交 `b22aa21`。真机验收待用户（清理轮，无用户可见变化；装后正常用即可）。
+
+### 五、真机验收（2026-12-22）
+- 用户：「升级了最新版，似乎没什么问题」→ 1.34.25 验收通过；同一条消息报了遗留的悬浮按钮图标问题（→ §7.75）。
+
+## §7.75 悬浮鲸鱼钮图标错乱：慢加载时克隆到了账号头像（App 1.34.26 / 186，2026-12-22）
+
+### 一、用户报告
+- 「之前一直有一个遗留问题，就是有时候打开APP后进入某个dsh加载慢时可能出现悬浮按钮图标错误」；截图里右侧悬浮圆钮显示的是账号头像「m」而不是鲸鱼 logo。
+
+### 二、根因（读码）
+- `bwFab()` 的 logo 克隆：`var lg=sc?(sc.querySelector('img')||sc.querySelector('svg')):null;` —— 先找 sidebar 里任意 img。
+- 加载慢时品牌标 slot（`[data-slot=sidebar.brand.mark]`，是 svg）还没渲染，而 `sidebar.settings` 里的账号头像 `<img>` 已在 → 克隆到「m」头像；随后 `f.__bwLogo=1` 永不再试。
+- 正常加载时 probe 显示 sidebar 里没有 img、第一个 svg 就是 brand mark（24×17.66）⇒ 平时没事，慢时翻车。
+
+### 三、修法（inject_narrow.js 1 处）
+- logo 选择器改为只认 `[data-slot='sidebar.brand.mark'] svg,[data-slot='sidebar.brand.mark'] img`；找不到就保留初始 🐳 文字，不设 __bwLogo；
+  `f.__bwLogoTry` 计数 + `setTimeout(bwPanelBg,400)` 重试 ≤20 次（8s）。
+
+### 四、验证（headless 360×720，0.3.0-rc.4）
+- 模拟慢加载：清空 brand mark 内容 + 往 sidebar 塞一个 fake img → 注入两段 JS 后 fab text=🐳、hasImg=false、hasSvg=false、tryN=3、logo=false（不再克隆头像）。
+- 恢复 brand mark → 1.2s 内 fab hasSvg=true、text=''、logo=true（重试成功，克隆到 24px 的 brand svg）。
+- 正常路径（brand mark 在）：注入后 hasSvg=true、无异常；extract-injected-js --all 两段 SYNTAX_OK（narrow 22914）。
+
+### 五、发版
 - 待填。
 
