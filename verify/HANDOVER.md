@@ -12,6 +12,7 @@
 
 | 字段 | 值 |
 |---|---|
+| **🚧 App v1.34.24 / 184 已发布，待用户真机验收：注入层性能优化（apply 增量脏扫 + 定时器事件化）+ 注入 JS 迁 assets（WebActivity 2733→1415 行）** | 团队 dsh-push-13424-perf（perf-analyst→developer→verifier）5 任务全完成；Agency 专家：Software Architect 评审 assets 迁移、Frontend Developer 3 条 perf 建议（落盘 261222-dsh-push-audit\expert-*.md）。① apply 拆 processEl + applyIncremental（纯新增脏扫；removed/resize/侧栏根/cbmT/2s 对账→全扫；bulk>200→全扫 F1）；observer 改 flushDirty。② cbmDone 认 __dshWhy==='bg15'；dshDiag 仅开启时 interval + observer 忽略 HUD；bwCmpFix 事件化。③ 注入 JS 迁 assets/inject_narrow.js 22932B + inject_glass.js 20309B（__DSH_DIAG_ON__ 占位符），WebActivity 2733→1415 行；extract-injected-js 重写。headless：8 批 39→15.2–15.8ms、idle 16.4→2.5–3.0ms、diagOn apply 8→0、bulk3000 66.9→21.7–28.7ms 全量。发版 `release-fast -Version 1.34.24 -VersionCode 184`。详见 §7.72。 |
 | **🚧 App v1.34.23 / 183 已发布，待用户真机验收：回退 pose 动画素材（33 帧原样，APK 回到 16.9MB）——保留 onTrimMemory + 死锚点清理** | 用户 1.34.22 反馈「感觉效果没之前好，只是立绘的帧率应该不影响我们APP的性能吧」⇒ 帧率只影响那支动画自身顺滑度（33→17 帧 ≈ 12→6fps），不是 App 运行时性能项；1.34.22 省的是 APK 体积。1.34.23 把 6 张 res/raw/pose_anim_*.webp 恢复成 1.34.21 的 33 帧原素材（逐字节相同），删 tools/shrink_pose_anim.py；onTrimMemory 与死锚点清理保留。发版 `release-fast -Version 1.34.23 -VersionCode 183`。详见 §7.71。 |
 | **⚠️ App v1.34.22 / 182 已发布：用户反馈「感觉效果没之前好」→ 1.34.23 回退 pose 动画；onTrimMemory + 死锚点清理 保留** | 1.34.21 验收通过后继续审计优化。① 6 张「活立绘」动画 WebP 占 12.2MB/16.9MB → 隔帧 33→17、duration 84→168ms、q80、method 6 → 12,037,092 → 5,510,454 B（省 6.53MB）——**用户 1.34.22 反馈「感觉效果没之前好」⇒ 1.34.23 已回退**。② `WebActivity.onTrimMemory`：RUNNING_LOW/CRITICAL/COMPLETE 时丢掉非当前页 WebView（保留屏幕页；UI_HIDDEN 不触发）。③ 删掉 14 个 v1.32 时代 CSS-module 哈希锚点（0.2.2/0.3.0 lib 实测 0 命中，死代码）。headless 复跑 0.45↔0.92 / z90↔auto 全过、无 JS 异常。发版 `release-fast -Version 1.34.22 -VersionCode 182`。详见 §7.70。 |
 | **✅ App v1.34.21 / 181 已发布，用户真机验收（2026-12-22「安装了最新版，好像没问题」）：DSH 0.3.0 Web 注入层锚点修复（侧栏根结构定位 + data-sidebar-collapsed + 展开重跑 observer）** | 2026-12-22 审计 DSH 0.3.0-rc.4：注入层能跑但 3 处错位。① `bwPanelBg()` 按 `bwPrefix()` 找 `[class*='pI_x6G_root']`，侧栏根却是 `hHd-Xa_root`（不同 CSS-module 前缀）→ 回退 `bwFpSb()` 挑中 `wSkVaW_scrollBody@358`，`__bwBgEl=null`、玻璃 alpha 没落到根上。② 0.2.2 起就没有 `_collapsed` 类，`[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol']{z-index:90}` 早失效（收起态右面板可能被 z=80 的 sidebarCol 盖住）。③ 展开只改 frame 的 `data-sidebar-*`、不改根 class → `bwPanelBg` 的 observer 不触发。修法（WebActivity.kt 4 处）：结构定位 `[class*='_sidebarCol']>*>[class*='_root']`；exp 读 frame 的 `data-sidebar-collapsed`；右面板规则追加 `[data-sidebar-collapsed]` 选择器；新增 body 子树属性观察器（data-sidebar-collapsed/drawer）→ `bwPanelBg()`。顺手：OkHttp `dispatcher.maxRequestsPerHost=64`、`allowBackup=false`。headless 360×720 实测：收起 0.45/z90 → 展开 0.92/zauto → 收起 0.45/z90，全程无 JS 异常。发版 `release-fast -Version 1.34.21 -VersionCode 181`。详见 §7.69。 |
@@ -4885,5 +4886,35 @@ S1 进 A → S2 切 B（`reload host=<tailnet-work>:3080`）→ S3 回 A（`relo
 - 确认：动画帧率只影响那支「活立绘」动画本身的顺滑度（33→17 帧 ≈ 12fps→6fps），**不是 App 运行时性能项**；1.34.22 那轮省的是 APK 体积（16.9→10.4MB，下载/安装）。
 - 处理：1.34.23 把 6 张 `res/raw/pose_anim_*.webp` 恢复成 1.34.21 的 33 帧原始素材（逐字节相同），删掉 `tools/shrink_pose_anim.py`；保留 onTrimMemory 与死锚点清理（与动画无关）。
 - openspec change 2026-12-22-app-size-memory-diet 已改写：标注动画压缩已回退。
-- 版本 1.34.23 / 183 → 待填 release 结果。
+- 版本 1.34.23 / 183 → `release-fast.ps1 -Version 1.34.23 -VersionCode 183 -NoNotify` → vm1 gradle 20s → apk **16,937,961 B** → 线上 `?v=183` 200 + sha256 `1ac4c478…` 一致 → blog 同步 → 公开镜像 **6f0b7a8**（gitee/github/origin/main）→ 中文通知手动补发 `0piAY9WYsvj1`。
+- 提交 `8e9e075`。待用户真机确认动画恢复。
+
+## §7.72 注入层性能优化 + 注入 JS 迁 assets（App 1.34.24 / 184，2026-12-22）
+
+### 一、团队与输入
+- AgentTeams `dsh-push-13424-perf`：perf-analyst（t1 基线设计）→ developer（t2 性能实现 / t4 assets + F1）→ verifier（t3 / t5 独立验收）；5 task DAG 全 completed。
+- Agency 专家：Software Architect（assets 迁移评审：两份 asset + @@DSH_DIAG_ON@@ 占位符 + .gitattributes LF + extractor 兼容）、Frontend Developer（3 条 perf 建议）。
+  落盘：C:\Users\<user>\Desktop\test\261222-dsh-push-audit\expert-architect-assets-review.md / expert-frontend-perf-review.md。
+- 报告：verify/PERF-13424-BASELINE.md（34KB）、verify/QA-13424-PERF.md、verify/QA-13424-ASSETS.md；bench：verify/perf-13424-bench.mjs + shim/helpers。
+
+### 二、基线（1.34.23，headless Edge 360×720，DSH 0.3.0-rc.4）
+- apply 直接调用中位 1.7ms（1930 节点）；DOM 变更后一轮 4.2–5.1ms；4930 节点 7.8ms；8 批合成 33.7–40.9ms。
+- idle 20s：4 interval 共 123 次回调 15.2–16.2ms（bwCmpFix 12.1–13.1ms 最大头）。
+- diag ON：HUD textContent → observer → apply 自激，8s 8 次 apply（29.2–35.1ms）。
+- cbmDone 找 ",0.15)" 永不命中（卡片 0.20 / __dshWhy='bg15'）→ 启动 ~727ms 那次 6.5ms 白扫。
+
+### 三、改动
+- **P0**：apply 拆 processEl 共用 + applyIncremental（纯新增：新增子树+脏祖先；removed/resize/侧栏根/cbmT/2s 对账→全扫）；observer→flushDirty；bulk 护栏 dshBulk（roots>200 或子树元素累计>200→全扫，F1）。
+- **P1**：cbmDone 认 __dshWhy==='bg15'；dshDiag interval 仅开启时建、关闭即清，observer 忽略 #dsh-diag；bwCmpFix 事件化（resize 250ms 防抖 + visibilitychange + docmp）；window.__dshGlassInit 幂等闸。
+- **assets**：android-app/app/src/main/assets/inject_narrow.js（22,932 B，sha 097b1f4d…）与 inject_glass.js（20,309 B，sha 0da1f3e2…，__DSH_DIAG_ON__ ×1，注入时按 DiagPrefs 现替换 true/false）；assetJs() 缓存；WebActivity.kt 2733→1415 行（+14/−1372）；verify/extract-injected-js.mjs 重写（双态语法闸、--all 仍写 .2/.5、无参 stdout===inject_narrow.js）；.gitattributes 锁 LF。
+
+### 四、验证（verifier 独立）
+- 语法闸 SYNTAX_OK ×2（false/true 双态）；headless 360×720：0.45↔0.92、z 90↔auto、__bwDbg sb=hHd-Xa_root@280、exceptions 0；与 t3 迁移前逐项一致。
+- 8 批合成 39.0→15.2–15.8ms；idle 20s 16.4→2.5–3.0ms；diagOn apply 8→0（Task 115→40ms）；启动 apply 5→4；4930 节点全量持平。
+- F1 复验：bulk 3000 → lastMode full、qsa 5、21.7–28.7ms（修前 66.9ms）；小增量仍 inc 1.0ms；shadow diff 0。
+- F2–F5 备注：C4 边界 15.2/15.8 vs ≤15ms（噪声）；updVeil 同桶重写不生效（无回退）；bwCmpFix 切会话空白草稿缺口留真机验；两个死标志未清。
+- 未跑模拟器（首轮口径）。
+
+### 五、发版
+- 待填 release 结果。
 

@@ -70,6 +70,7 @@ DSH 宿主进程
 - **跨设备切换也不再重新加载（v1.34.16）**：每台 DSH 在网页窗口里各留一块 WebView（上限 3 台，按最久没碰的淘汰），切回另一台只是切显示——那台的会话、滚动位置、登录态全在原地，不重新加载（实测切回时日志是 `show … (visibility only)` + `reuse … (skip reload)`）
 - **适配 DSH 0.3.0（v1.34.21）**：侧栏收起状态改读 frame 的 `data-sidebar-collapsed`、侧栏根改结构定位（`_sidebarCol>*>_root`）——修好玻璃 alpha 与右面板 z-index 90 在 0.3.0 下的失效；展开/收起改由 body 子树属性观察器触发重算。顺带：OkHttp 每 host 并发上限抬到 64、关闭 allowBackup
 - **内存/清理（v1.34.22，动画已回退 1.34.23）**：`onTrimMemory` 内存吃紧时丢后台保温的 WebView；删掉 14 个失效的 CSS-module 哈希锚点。1.34.22 曾把「活立绘」动画隔帧重压省 6.5MB，用户反馈效果变差 ⇒ 1.34.23 恢复 33 帧原素材（APK 回到 16.9MB）
+- **注入层性能优化 + JS 迁 assets（v1.34.24）**：apply 纯新增走增量脏扫（8 批合成 39→15ms、idle 20s 16→2.5ms）、cbmDone/dshDiag/bwCmpFix 定时器按需化、bulk 护栏；注入 JS 从 WebActivity 巨型字符串迁到 `assets/inject_narrow.js` + `inject_glass.js`（`__DSH_DIAG_ON__` 占位符），WebActivity 2733→1415 行
 
 ## 插件功能一览（`dsh-push-host` 0.7.38）
 

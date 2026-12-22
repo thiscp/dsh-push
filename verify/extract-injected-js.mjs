@@ -1,68 +1,49 @@
-// 从 WebActivity.kt 里抽出**所有** evaluateJavascript 注入段，逐个做语法闸。
-// 按**标记**定边界，不按行号：每个 evaluateJavascript( 开始，遇到带 , null) 的行结束。
-// 用法：
-//   node verify/extract-injected-js.mjs                 打印第 1 段到 stdout（老行为）
-//   node verify/extract-injected-js.mjs --out <文件>     第 1 段写到文件
-//   node verify/extract-injected-js.mjs --all <前缀>     每段写到 <前缀>.N.js，并逐段 new Function 语法校验
-// 退出码：0 全部通过 / 1 有段语法错 / 2 找不到段
+// 注入 JS 语法闸（1.34.24 起：源码在 android-app/app/src/main/assets/，不再从 Kotlin 字符串链里抽）。
+// 资产：
+//   assets/inject_narrow.js  —— 窄屏补丁/侧栏/Quick Return/bwSess/bwCmpFix（旧 extractor 的第 2 段，22.9KB）
+//   assets/inject_glass.js   —— 网页玻璃化 + 增量脏扫（旧 extractor 的第 5 段，20.3KB）
+//   inject_glass.js 内含唯一占位符 __DSH_DIAG_ON__（WebActivity.kt 注入前 replace 成 true/false，等价旧 Kotlin 字符串插值）。
+// 用法（保持旧调用方兼容：geom-matrix 用无参 stdout；perf-13424-bench/helpers 用 --all 的 .2/.5）：
+//   node verify/extract-injected-js.mjs                 打印 inject_narrow.js 到 stdout（老行为：第 1 段）
+//   node verify/extract-injected-js.mjs --out <文件>     写 inject_narrow.js 到文件
+//   node verify/extract-injected-js.mjs --all <前缀>     写 <前缀>.2.js（=narrow）与 <前缀>.5.js（=glass，占位符展开为 false），并逐段 new Function 语法校验
+// 退出码：0 全部通过 / 1 有段语法错 / 2 找不到资源或占位符异常
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const SRC = path.join(here, '..', 'android-app', 'app', 'src', 'main', 'java', 'xyz', 'cpyh', 'dshpush', 'WebActivity.kt');
+const ASSETS = path.join(here, '..', 'android-app', 'app', 'src', 'main', 'assets');
+const PLACEHOLDER = '__DSH_DIAG_ON__';
 const argv = process.argv.slice(2);
 const outAt = argv.indexOf('--out');
 const allAt = argv.indexOf('--all');
-const src = fs.readFileSync(SRC, 'utf8').split('\n');
-
-// Kotlin 字符串字面量解转义：\" -> " ，\\ -> \ （顺序不能反）
-function unkotlin(s) {
-  return s.split('\\"').join(String.fromCharCode(34)).split('\\\\').join(String.fromCharCode(92));
-}
-
-// 收集每一段：start/end 是 1-based 行号，js 是拼好的注入代码
+// 旧编号 .2/.5 被 perf-13424-bench.mjs / perf-13424-helpers.mjs / qa 脚本硬编码，保留以兼容。
+const FILES = [
+  { name: 'inject_narrow.js', legacy: 2, placeholder: false },
+  { name: 'inject_glass.js', legacy: 5, placeholder: true },
+];
 const blocks = [];
-for (let i = 0; i < src.length; i++) {
-  if (src[i].indexOf('evaluateJavascript(') < 0) continue;
-  let start = i + 1;
-  let end = -1;
-  // 起点行自己就带 ", null)" 的是**单行调用式**（bannerJs / hashJs / authGuardJs 这种把整段
-  // JS 交给辅助函数的），不是内联注入段：终点就取起点行自己，别去远处找下一个 ", null)"
-  // ——那样会把中间几十行杂行收成碎串，还会误报语法错（v1.34.14 加 scheduleAuthGuard 时撞上）。
-  for (let k = i; k < src.length; k++) { if (src[k].indexOf(', null)') >= 0) { end = k; break; } }
-  if (end < 0) { console.error('段 L' + (start + 1) + ' 找不到 , null) 终点'); process.exit(2); }
-  const parts = [];
-  const missed = [];
-  for (let k = start; k <= end; k++) {
-    const t = src[k].trim();
-    if (t === '' || t.startsWith('//')) continue;
-    const m = t.match(/^"((?:[^"\\]|\\.)*)"\s*[+,;]?[^"']*$/);
-    if (!m) { if (k < end) missed.push('L' + (k + 1) + ': ' + t.slice(0, 80)); continue; }
-    parts.push(unkotlin(m[1]));
-  }
-  blocks.push({ line: start + 1, endLine: end + 1, js: parts.join(''), lines: parts.length, missed });
-  i = end;
-}
-if (!blocks.length) { console.error('找不到 evaluateJavascript( 起点'); process.exit(2); }
-
-// 语法闸：new Function 编译但不执行（等价于 node --check，且能一次跑完所有段）
-// 单行调用式（bannerJs(true) / __dshDiagSet(...) 这种把整段 JS 交给辅助函数的）收进 0 行，
-// 不是内联注入段，跳过不报，避免每次跑都刷两条噪音。
 let bad = 0;
-let n2 = 0;
-for (let n = 0; n < blocks.length; n++) {
-  const b = blocks[n];
-  if (!b.lines) continue;
-  n2++;
+for (let n = 0; n < FILES.length; n++) {
+  const f = FILES[n];
+  const fp = path.join(ASSETS, f.name);
+  if (!fs.existsSync(fp)) { console.error('找不到资产 ' + fp); process.exit(2); }
+  const raw = fs.readFileSync(fp, 'utf8');
+  const count = raw.split(PLACEHOLDER).length - 1;
+  if (f.placeholder && count !== 1) { console.error('资产 ' + f.name + ' 占位符 ' + PLACEHOLDER + ' 数量应为 1，实际 ' + count); process.exit(2); }
+  if (!f.placeholder && count !== 0) { console.error('资产 ' + f.name + ' 不应含占位符，实际 ' + count); process.exit(2); }
+  // 语法闸：new Function 编译但不执行（等价 node --check）。占位符先展开成 false（DiagPrefs 默认值），与旧测量口径一致。
+  const js = raw.split(PLACEHOLDER).join('false');
   let err = '';
-  try { new Function(b.js); } catch (e) { err = String(e && e.message); bad++; }
-  console.error('段 ' + n2 + ' L' + b.line + '-' + b.endLine + '  收进 ' + b.lines + ' 行  漏收 ' + b.missed.length +
-    '  JS ' + b.js.length + ' 字节  ' + (err ? 'SYNTAX_FAIL: ' + err : 'SYNTAX_OK'));
-  b.missed.slice(0, 5).forEach((x) => console.error('   漏 ' + x));
+  try { new Function(js); if (count) new Function(raw.split(PLACEHOLDER).join('true')); } catch (e) { err = String(e && e.message); bad++; }
+  const lines = raw.split('\n').length;
+  console.error('段 ' + (n + 1) + ' assets/' + f.name + '  ' + lines + ' 行  JS ' + js.length + ' 字节' + (count ? '（占位符 ' + PLACEHOLDER + ' ×' + count + '→false/true）' : '') + '  ' + (err ? 'SYNTAX_FAIL: ' + err : 'SYNTAX_OK'));
+  blocks.push({ name: f.name, legacy: f.legacy, js });
 }
-console.error('共 ' + n2 + ' 段内联注入 JS，语法错 ' + bad + ' 段');
+console.error('共 ' + blocks.length + ' 段资产注入 JS，语法错 ' + bad + ' 段');
 if (allAt >= 0 && argv[allAt + 1]) {
-  for (let n = 0; n < blocks.length; n++) fs.writeFileSync(argv[allAt + 1] + '.' + (n + 1) + '.js', blocks[n].js);
+  for (const b of blocks) fs.writeFileSync(argv[allAt + 1] + '.' + b.legacy + '.js', b.js);
+  console.error('写出 ' + argv[allAt + 1] + '.2.js（inject_narrow.js）与 ' + argv[allAt + 1] + '.5.js（inject_glass.js，占位符→false）');
 } else if (outAt >= 0 && argv[outAt + 1]) {
   fs.writeFileSync(argv[outAt + 1], blocks[0].js);
 } else if (allAt < 0 && outAt < 0) {
