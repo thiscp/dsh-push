@@ -250,7 +250,7 @@ App SHALL 提供轻量且符合人设的动效反馈：快答加载中有呼吸�
 - **THEN** 夜空星点缓慢明暗闪烁；离开界面即停止
 
 ### Requirement: 网页直达按钮
-App SHALL 解析推送中的 `\n#web <url>` 机器行（从正文剥离不展示）并把最近一次 URL 持久化；常驻服务通知 SHALL 在已存有 URL 时提供"打开 DSH"按钮，事件通知 SHALL 在 action 名额有空位时（任务结束、或提问无 2 个及以上直答选项按钮）追加同一按钮，主界面每条消息卡片 SHALL 自带"DSH 网页"胶囊、打开该条消息自身携带的链接（无链接的条目不显示），常驻通知按钮 SHALL 随新消息携带的新 URL 自动更新。全部网页直达入口 SHALL 落入 App 内置的**单实例网页窗口**（WebView，跟随所选主题），窗口已存在时 SHALL 复用它并加载新链接，MUST 不叠加新窗口；加载失败 SHALL 显示带重试的人设错误页，网络恢复时 SHALL 自动重试。标题栏 SHALL 显示「DSH 网页 · <实例名>」并随链接加载与窗口复用换新链接同步刷新；最近任务卡片标签 SHALL 同样携带实例名。
+App SHALL 解析推送中的 `\n#web <url>` 机器行（从正文剥离不展示）并把最近一次 URL 持久化；常驻服务通知 SHALL 在已存有 URL 时提供"打开 DSH"按钮，事件通知 SHALL 在 action 名额有空位时（任务结束、或提问无 2 个及以上直答选项按钮）追加同一按钮，主界面每条消息卡片 SHALL 自带"DSH 网页"胶囊、打开该条消息自身携带的链接（无链接的条目不显示），常驻通知按钮 SHALL 随新消息携带的新 URL 自动更新。全部网页直达入口 SHALL 落入 App 内置的**单实例网页窗口**（WebView，跟随所选主题），窗口已存在时 SHALL 复用它且 MUST NOT 叠加新窗口；复用时若与当前页面属同一台 DSH（`host:port` 相同且 token 未轮换）且页面健康，SHALL NOT 重新加载，只按链接里的 `#session-` 片段切换会话（换机、token 轮换、页面处于错误态或用户点顶栏「刷新」时才加载新链接）；加载失败 SHALL 显示带重试的人设错误页，网络恢复时 SHALL 自动重试。标题栏 SHALL 显示「DSH 网页 · <实例名>」并随链接加载与窗口复用换新链接同步刷新；最近任务卡片标签 SHALL 同样携带实例名。
 
 #### Scenario: 实例名反查与退化
 
@@ -274,8 +274,19 @@ App SHALL 解析推送中的 `\n#web <url>` 机器行（从正文剥离不展示
 - **THEN** 该卡片提供"DSH 网页"胶囊，点击打开**这条消息自己那台机器**的 DSH Web 链接；旧消息无链接则无此胶囊
 
 #### Scenario: 窗口复用
+
 - **WHEN** 网页窗口已打开，用户再次点击任意网页直达入口（同链接或 token 轮换后的新链接）
 - **THEN** 复用同一窗口并在其中加载新链接，不叠加新窗口
+
+#### Scenario: 窗口复用 · 同一台不重载
+
+- **WHEN** 网页窗口已停在某台 DSH，用户再点同一台的任意直达入口（同链接、token 已换过的链接、或不带 token 的裸链）
+- **THEN** 复用同一窗口且**不重新加载**：登录态、当前会话与滚动位置原样保住，只按链接里的片段切到目标会话
+
+#### Scenario: 窗口复用 · 只有换机才重载
+
+- **WHEN** 网页窗口停在 A 机器时点 B 机器的入口
+- **THEN** 仍在同一窗口内加载新链接（不叠加新窗口），标题栏与最近任务标签同步换成新实例名，不停留在 401 页面
 
 #### Scenario: 深色页面适配
 - **WHEN** 所选主题为深夜/星空等深色主题并打开网页窗口
@@ -951,3 +962,198 @@ singleTask 会把任务栈清到根、销毁在用的内置网页窗口），并
 
 - **WHEN** 用户本就停在主页，退到桌面后再点图标
 - **THEN** 新叠的 `MainActivity` 自行结束，露出原主页实例，界面内容不变
+
+### Requirement: 内置浏览器窄屏侧栏跟随宿主改版
+
+App 注入的窄屏修正样式 SHALL NOT 覆盖宿主 DSH 用来收起侧边栏的位移：宿主把侧栏列移到屏幕外时，
+App 内 SHALL 同样看不到该列的任何内容（含「工作区」标题与其图标按钮），且 SHALL NOT 依赖宿主的
+CSS-module 类名哈希来判定展开/收起，判定 SHALL 用几何量（盒宽与是否在屏幕内）。
+
+#### Scenario: 收起侧边栏后正文上没有浮空的工作区行
+
+- **WHEN** 在手机宽度（360 CSS px）打开 DSH 0.2.2 并收起侧边栏
+- **THEN** 侧栏列 translateX 到屏幕外、屏内可见的侧栏子元素数为 0，正文不被「工作区」标题与图标遮挡
+
+#### Scenario: 展开侧边栏行为不变
+
+- **WHEN** 点汉堡钮或鲸鱼浮钮展开侧边栏
+- **THEN** 列回到 x=0、遮罩 opacity=1、面板 fixed 宽 280，导航行与收起前一致
+
+#### Scenario: 收起态鲸鱼浮钮半隐
+
+- **WHEN** 侧边栏处于收起态
+- **THEN** 鲸鱼浮钮按几何判定为「未展开」并吸附在屏幕边缘（实测 left=-22px），不再恒显
+
+### Requirement: 宿主改版导致的重复导航图标去重
+
+当宿主把导航行的 svg 移出按钮直接子层级、导致宿主或插件的「> svg」隐藏规则失配时，
+App SHALL 用后代选择器隐藏被自绘图标（::before）替代的原生 svg，使每个导航行只显示一个图标。
+
+#### Scenario: 抽屉里插件市场与专家各只有一个图标
+
+- **WHEN** 在手机宽度打开装了 agency-agents 插件的 DSH 0.2.2 并展开侧边栏
+- **THEN** 「插件市场」「专家」两行的原生 svg 被隐藏，各自只剩一个自绘图标；插件、自动化任务等行不受影响
+
+#### Scenario: 桌面宽度不受影响
+
+- **WHEN** 同一页面在 1280 宽桌面布局下渲染
+- **THEN** 无自绘图标打标元素，各导航行仍是一个原生 svg，注入规则不改变外观
+
+### Requirement: APNG 预览失败必须修复或给出具体说明
+
+当 DSH 侧栏文档预览对 APNG 因异步解码失败落到占位态（预览面板带稳定属性
+`data-document-zoom-surface`、面板 hidden 且 img 解码宽为 0）时，App SHALL 改用非异步解码重试；
+重试成功 SHALL 由宿主自身状态机回到显示态，SHALL NOT 依赖宿主的 CSS-module 类名哈希定位面板。
+重试后仍解不出时，App SHALL 把占位文案改写为包含「请用 GIF/WebP」的具体提示，
+SHALL NOT 只留模糊的「无法显示这张图片」。
+
+#### Scenario: 真机上 APNG 预览修复为可见
+
+- **WHEN** 用户（vivo/iQOO 系 WebView，对 APNG async 解码当场 onError）在内置浏览器打开一个
+  首帧可解码的 APNG `.png`，预览面板先显示「无法显示这张图片」
+- **THEN** 注入层以 auto 解码重试成功，面板显示图片首帧，错误文案消失
+
+#### Scenario: 真不支持 APNG 的内核出现具体提示
+
+- **WHEN** WebView 内核连 APNG 首帧都无法解码
+- **THEN** 占位处文案变为「这个动图（APNG）本机 WebView 解不了，请用 GIF/WebP 版本，或在电脑上看」
+
+#### Scenario: GIF / WebP / 静态 PNG 不受影响
+
+- **WHEN** 预览对象是 GIF、动图 WebP 或普通静态 PNG
+- **THEN** 这些预览不进入失败态，补丁不触发任何 DOM 改动，行为与 v1.34.17 一致
+
+### Requirement: 系统内存吃紧时 SHALL 先丢后台保温的 WebView
+
+WebActivity SHALL 覆写 onTrimMemory：在 TRIM_MEMORY_RUNNING_LOW / RUNNING_CRITICAL / COMPLETE 时销毁所有非当前页的
+WebView 并移出 pages；当前页 MUST 保留。TRIM_MEMORY_UI_HIDDEN MUST NOT 触发（那只是退后台，保温还要用）。
+
+#### Scenario: 内存吃紧只丢后台页
+
+- **WHEN** 已保温 3 台设备，系统回调 onTrimMemory(TRIM_MEMORY_RUNNING_LOW)
+- **THEN** pages 只剩当前页，另外两块 web.destroy() 且从容器移除；切回那台设备时按 LRU 淘汰后的同一路径重建
+
+### Requirement: 注入 CSS MUST NOT 保留已失效的 CSS-module 哈希锚点
+
+注入样式表 SHALL NOT 引用在当前/上一版 DSH 前端 lib 里已不存在的哈希前缀类名（实测 0 命中的 14 个锚点 SHALL 删除）；
+哈希无关的结构/属性选择器（`[class*=_sidebarCol]` / `[data-sidebar-collapsed]` / data-*）保留。
+
+#### Scenario: 删掉死锚点后注入仍通过语法闸与展开/收起往返
+
+- **WHEN** 删除 14 个死锚点后跑 `extract-injected-js.mjs --all` 与 headless 展开/收起
+- **THEN** 两段 SYNTAX_OK；收起 alpha 0.45 / 展开 0.92 / rightbarCol z 90↔auto；无 JS 异常
+
+### Requirement: 活立绘动画 SHALL 保持原 33 帧素材（1.34.23 回退）
+
+`res/raw/pose_anim_*.webp` SHALL 与 1.34.21 的 33 帧原素材逐字节一致；隔帧重压方案 MUST NOT 再用于发布。
+
+#### Scenario: 1.34.23 动画素材回退
+
+- **WHEN** 比较 1.34.23 与 1.34.21 的 `res/raw/pose_anim_*.webp`
+- **THEN** 6 张文件逐字节相同（33 帧 × 84ms，422×760）
+
+### Requirement: 注入层 apply SHALL 对纯新增做增量脏扫，批量新增 SHALL 回退全量
+
+玻璃化 apply SHALL 共用同一套单元素判定（processEl）；纯新增（无 removed、无 resize/侧栏根/cbmT 变化、距上次全扫 <2s）
+SHALL 只重算新增子树 + 脏祖先 + 受影响的上一轮 big/候选；removed / resize / 侧栏根变化 / cbmT 变化 / 2s 对账 SHALL 回全量。
+一次新增的 roots >200（或累计子树元素 >200）SHALL 直接走全量 apply，MUST NOT 逐 root querySelectorAll。
+
+#### Scenario: 8 批合成变更与基线同结果且更快
+
+- **WHEN** 注入 1.34.24 JS 后做 8 批合成 DOM 变更（每批 500ms）
+- **THEN** 总耗时 39.0 → 15.2–15.8ms（−60%），与强制全扫 shadow diff 0
+
+#### Scenario: 一次性 bulk 3000 节点回退全量
+
+- **WHEN** 距上次全扫 <2s 时一次 append 3000 节点
+- **THEN** lastMode=full、qsa 5（不是 6000）、耗时 21.7–28.7ms（修前 66.9ms）
+
+### Requirement: 注入层常驻定时器 SHALL 按需存在（无空转）
+
+dshDiag SHALL 仅在诊断开启时创建 interval、关闭即 clear；observer SHALL 忽略 #dsh-diag 自身变更；
+bwCmpFix MUST NOT 再有 700ms 常驻 interval（改 resize/visibilitychange/新增 docmp 事件触发）；
+cbmDone SHALL 认 __dshWhy==='bg15'（MUST NOT 依赖 CSSOM 字符串）。
+
+#### Scenario: diag ON 无自激、OFF 无尾随 apply
+
+- **WHEN** __dshDiagSet(true) 8s 再 (false)
+- **THEN** genDelta 0（基线 8）、Task 115→40ms、OFF 后 interval 停、无尾随 apply
+
+### Requirement: 注入 JS SHALL 存于 assets 并由占位符现替换诊断开关
+
+两段注入 JS SHALL 存于 `android-app/app/src/main/assets/inject_narrow.js` / `inject_glass.js`（LF、无 BOM、单行、无尾换行）；
+glass SHALL 含且仅含 1 个 `__DSH_DIAG_ON__` 占位符，注入时按 `DiagPrefs.on(...)` 现替换 true/false；
+`extract-injected-js.mjs` SHALL 直读 assets 做 false/true 双态语法闸，`--all` 仍写 .2.js/.5.js，无参 stdout === inject_narrow.js。
+
+#### Scenario: 迁移后与 1.34.23 逐字等价
+
+- **WHEN** 比较 assets 与 t3 验收的 JS
+- **THEN** narrow 逐字节相同；glass(false) 去掉 dshBulk/占位符差异后 === 1.34.23 玻璃段；WebActivity.kt 2733→1415 行
+
+### Requirement: 窄屏侧栏的收起状态 SHALL 读 DSH 的 data 属性，侧栏根 SHALL 用结构选择器定位
+
+注入层判断窄屏侧栏是收起还是展开 SHALL 以 frame 上的 `data-sidebar-collapsed` 属性为准（无该属性时退回旧的
+`_collapsed` 类判据）；侧栏根 SHALL 优先用结构选择器 `[class*='_sidebarCol']>*>[class*='_root']` 定位，
+MUST NOT 假设外壳与侧栏根共享 CSS-module 哈希前缀。侧栏根收起/展开的玻璃 alpha SHALL 分别为 0.45 / 0.92，
+且展开/收起 MUST 触发重新计算（观察 `data-sidebar-collapsed` / `data-sidebar-drawer` 的 body 子树属性变化），
+MUST NOT 只在初始化时算一次。收起态下 rightbarCol 的 z-index SHALL 为 90（盖过被注入抬到 80 的 sidebarCol），
+展开态 MUST NOT 被抬到 90。
+
+#### Scenario: 收起态右面板不被侧栏盖住
+
+- **WHEN** 窄屏（≤1023px）下侧栏收起（frame 带 `data-sidebar-collapsed=true`），用户打开右面板
+- **THEN** `[class*='_rightbarCol']` 的 computed z-index 为 90、position 为 relative（实测），右面板在 sidebarCol（z=80）之上
+- **AND** 展开态（无 `data-sidebar-collapsed`）下 rightbarCol 的 z-index 回到 auto
+
+#### Scenario: 展开/收起后侧栏根玻璃 alpha 正确且无需额外触发
+
+- **WHEN** 注入完成后点「打开侧边栏」，再点「收起侧边栏」（DSH 0.3.0-rc.4，360×720）
+- **THEN** 展开后 `window.__bwDbg` 显示 `sb=hHd-Xa_root…@280 exp=1`，根 background 为 `rgba(…,0.92)`；收起后 `exp=0`、0.45、x=-280
+- **AND** 全程无 JS 异常；`window.__bwBgEl` 指向侧栏根（不是 `wSkVaW_scrollBody` 之类的滚动体）
+
+#### Scenario: 多设备订阅超过 5 台仍能各自建连
+
+- **WHEN** App 订阅了 6 台以上 DSH，全部连到同一个 ntfy host
+- **THEN** OkHttp 的 `Dispatcher.maxRequestsPerHost` 已抬到 64，WebSocket 不再因默认的 5 上限排队
+
+#### Scenario: 应用数据不参与系统备份
+
+- **WHEN** 系统执行 Android Auto Backup / 设备迁移
+- **THEN** `android:allowBackup="false"` ⇒ shared_prefs 里的 token 不被带进备份
+
+### Requirement: 内置浏览器网页窗口热复用与保温
+
+App 的内置网页窗口 SHALL 让「再进同一台 DSH」不需要重新加载：判定 MUST 落在窗口收 URL 的那一层
+（`onNewIntent`），使推送通知、消息卡片、实例选择器、设备卡**所有入口共用同一套判定**，MUST NOT 只给推送那条路开小灶。
+判「是不是同一台」SHALL 依据窗口自己登记的入口链接与其 token（`loadedUrl` / `loadedToken`），
+MUST NOT 用 `web.getUrl()` 或被重定向改写过的 `lastUrl` —— 入口的 `?token=` 会被 303 抹掉，
+用它们判 token 轮换恒判不出，会在 DSH 重启后热挂一个 401 页面。
+窗口 SHALL 提供显式的「刷新」入口，供用户主动要求重新加载。
+
+#### Scenario: 同一台再进秒开
+
+- **WHEN** 某台 DSH 的网页刚被打开过（窗口仍在任务栈内），用户再点该机的推送通知 / 设备卡 / 实例选择器
+- **THEN** 页面不重新加载即刻可用，登录态、所在会话与滚动位置原样保住；logcat `dshwarm` 打 `reuse host=…`
+
+#### Scenario: 换机走重载；token 差异交给鉴权守卫（1.34.14 改判）
+
+- **WHEN** 目标与当前页面不是同一 `host:port`
+- **THEN** 走完整重载路径（行为与改动前逐字一致）
+- **AND** 只有 token 不同（同 host）MUST NOT 触发重载：先复用缓存画面，页面若显示要求重新鉴权（这台真重启了）
+  才由守卫 `location.replace` 到来链。判据是 logcat `dshwarm` 打 `reuse … tokenChanged=true (skip reload)`
+
+#### Scenario: 裸链入口按通配放行
+
+- **WHEN** 入口链接不带 token（设备卡的 `d.web` 常为裸链）
+- **THEN** 不因缺 token 退化为重载，按同 host 走热路，鉴权由页面自身的 Cookie 承担
+
+#### Scenario: 手动刷新必重载
+
+- **WHEN** 用户点顶栏「刷新」
+- **THEN** 作废保温状态并重新加载当前地址，同时取消在飞重试、收起错误层与断网页
+
+#### Scenario: 关闭后仍保温
+
+- **WHEN** 用户点顶栏「关闭」回到 App 主页，随后再点同一台设备的入口
+- **THEN** 网页窗口此前 SHALL NOT 被 `destroy()`（关闭 = 把窗口留在任务栈下层），再进仍是秒开；
+  彻底关闭由用户在最近任务里划掉卡片完成

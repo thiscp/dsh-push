@@ -12,7 +12,8 @@
 
 | 字段 | 值 |
 |---|---|
-| **🚧 App v1.34.24 / 184 已发布，待用户真机验收：注入层性能优化（apply 增量脏扫 + 定时器事件化）+ 注入 JS 迁 assets（WebActivity 2733→1415 行）** | 团队 dsh-push-13424-perf（perf-analyst→developer→verifier）5 任务全完成；Agency 专家：Software Architect 评审 assets 迁移、Frontend Developer 3 条 perf 建议（落盘 261222-dsh-push-audit\expert-*.md）。① apply 拆 processEl + applyIncremental（纯新增脏扫；removed/resize/侧栏根/cbmT/2s 对账→全扫；bulk>200→全扫 F1）；observer 改 flushDirty。② cbmDone 认 __dshWhy==='bg15'；dshDiag 仅开启时 interval + observer 忽略 HUD；bwCmpFix 事件化。③ 注入 JS 迁 assets/inject_narrow.js 22932B + inject_glass.js 20309B（__DSH_DIAG_ON__ 占位符），WebActivity 2733→1415 行；extract-injected-js 重写。headless：8 批 39→15.2–15.8ms、idle 16.4→2.5–3.0ms、diagOn apply 8→0、bulk3000 66.9→21.7–28.7ms 全量。发版 `release-fast -Version 1.34.24 -VersionCode 184`。详见 §7.72。 |
+| **🚧 App v1.34.25 / 185 已发布，待用户真机验收：注入 JS 清理（9 处旧哈希判据删除）+ F4 会话切换补 __bwCmpFixTick + F3 纱罩 expando 缓存** | 1.34.24 验收通过后的清理轮：inject_narrow.js 删 `_2H3hWW_root` 3 处兜底（结构选择器已是主路）+ pointerdown 改 __bwSbEl + bwSess 检测会话变化时调 __bwCmpFixTick（F4 空白草稿切会话缺口）；inject_glass.js 删 isOv/isSb/skipBg/backdrop 里旧哈希判据 + updVeil 改 v.__dshVeilBg expando（F3）。语法闸 SYNTAX_OK；headless 0.45↔0.92 / z90↔auto / sb=hHd-Xa_root@280 / 无异常；bench idle 8s 0.9ms、direct 1.8ms、diagOn genDelta 0。发版 release-fast -Version 1.34.25 -VersionCode 185。详见 §7.74。 |
+| **✅ App v1.34.24 / 184 已发布，用户验收通过（2026-12-22「验收通过」）：注入层性能优化（apply 增量脏扫 + 定时器事件化）+ 注入 JS 迁 assets（WebActivity 2733→1415 行）** | 团队 dsh-push-13424-perf（perf-analyst→developer→verifier）5 任务全完成；Agency 专家：Software Architect 评审 assets 迁移、Frontend Developer 3 条 perf 建议（落盘 261222-dsh-push-audit\expert-*.md）。① apply 拆 processEl + applyIncremental（纯新增脏扫；removed/resize/侧栏根/cbmT/2s 对账→全扫；bulk>200→全扫 F1）；observer 改 flushDirty。② cbmDone 认 __dshWhy==='bg15'；dshDiag 仅开启时 interval + observer 忽略 HUD；bwCmpFix 事件化。③ 注入 JS 迁 assets/inject_narrow.js 22932B + inject_glass.js 20309B（__DSH_DIAG_ON__ 占位符），WebActivity 2733→1415 行；extract-injected-js 重写。headless：8 批 39→15.2–15.8ms、idle 16.4→2.5–3.0ms、diagOn apply 8→0、bulk3000 66.9→21.7–28.7ms 全量。发版 `release-fast -Version 1.34.24 -VersionCode 184`。详见 §7.72。 |
 | **🚧 App v1.34.23 / 183 已发布，待用户真机验收：回退 pose 动画素材（33 帧原样，APK 回到 16.9MB）——保留 onTrimMemory + 死锚点清理** | 用户 1.34.22 反馈「感觉效果没之前好，只是立绘的帧率应该不影响我们APP的性能吧」⇒ 帧率只影响那支动画自身顺滑度（33→17 帧 ≈ 12→6fps），不是 App 运行时性能项；1.34.22 省的是 APK 体积。1.34.23 把 6 张 res/raw/pose_anim_*.webp 恢复成 1.34.21 的 33 帧原素材（逐字节相同），删 tools/shrink_pose_anim.py；onTrimMemory 与死锚点清理保留。发版 `release-fast -Version 1.34.23 -VersionCode 183`。详见 §7.71。 |
 | **⚠️ App v1.34.22 / 182 已发布：用户反馈「感觉效果没之前好」→ 1.34.23 回退 pose 动画；onTrimMemory + 死锚点清理 保留** | 1.34.21 验收通过后继续审计优化。① 6 张「活立绘」动画 WebP 占 12.2MB/16.9MB → 隔帧 33→17、duration 84→168ms、q80、method 6 → 12,037,092 → 5,510,454 B（省 6.53MB）——**用户 1.34.22 反馈「感觉效果没之前好」⇒ 1.34.23 已回退**。② `WebActivity.onTrimMemory`：RUNNING_LOW/CRITICAL/COMPLETE 时丢掉非当前页 WebView（保留屏幕页；UI_HIDDEN 不触发）。③ 删掉 14 个 v1.32 时代 CSS-module 哈希锚点（0.2.2/0.3.0 lib 实测 0 命中，死代码）。headless 复跑 0.45↔0.92 / z90↔auto 全过、无 JS 异常。发版 `release-fast -Version 1.34.22 -VersionCode 182`。详见 §7.70。 |
 | **✅ App v1.34.21 / 181 已发布，用户真机验收（2026-12-22「安装了最新版，好像没问题」）：DSH 0.3.0 Web 注入层锚点修复（侧栏根结构定位 + data-sidebar-collapsed + 展开重跑 observer）** | 2026-12-22 审计 DSH 0.3.0-rc.4：注入层能跑但 3 处错位。① `bwPanelBg()` 按 `bwPrefix()` 找 `[class*='pI_x6G_root']`，侧栏根却是 `hHd-Xa_root`（不同 CSS-module 前缀）→ 回退 `bwFpSb()` 挑中 `wSkVaW_scrollBody@358`，`__bwBgEl=null`、玻璃 alpha 没落到根上。② 0.2.2 起就没有 `_collapsed` 类，`[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol']{z-index:90}` 早失效（收起态右面板可能被 z=80 的 sidebarCol 盖住）。③ 展开只改 frame 的 `data-sidebar-*`、不改根 class → `bwPanelBg` 的 observer 不触发。修法（WebActivity.kt 4 处）：结构定位 `[class*='_sidebarCol']>*>[class*='_root']`；exp 读 frame 的 `data-sidebar-collapsed`；右面板规则追加 `[data-sidebar-collapsed]` 选择器；新增 body 子树属性观察器（data-sidebar-collapsed/drawer）→ `bwPanelBg()`。顺手：OkHttp `dispatcher.maxRequestsPerHost=64`、`allowBackup=false`。headless 360×720 实测：收起 0.45/z90 → 展开 0.92/zauto → 收起 0.45/z90，全程无 JS 异常。发版 `release-fast -Version 1.34.21 -VersionCode 181`。详见 §7.69。 |
@@ -4916,5 +4917,39 @@ S1 进 A → S2 切 B（`reload host=<tailnet-work>:3080`）→ S3 回 A（`relo
 - 未跑模拟器（首轮口径）。
 
 ### 五、发版
-- 待填 release 结果。
+- `release-fast.ps1 -Version 1.34.24 -VersionCode 184 -NoNotify` → vm1 gradle 64s → apk **16,942,398 B** → 线上 `?v=184` 200 + sha256 `bb518bb8…` 一致 → blog 同步 → 公开镜像 **9d94951** → 中文通知手动补发 `hZ5vn0PMYBFz`。
+- APK 解包确认 assets/inject_narrow.js（22932B, 097b1f4d…）与 inject_glass.js（20309B, 0da1f3e2…）在内。
+- 提交 `2dd692f`。真机验收待用户。
+
+### 六、真机验收（2026-12-22）
+- 用户：「验收通过」。1.34.24 验收通过（首轮发包，未开模拟器）。
+
+## §7.73 openspec 归档（7 个 in-flight → 0，2026-12-22）
+
+- 在 vm1 用 /usr/local/bin/openspec 1.14.1 对 openspec 副本 validate --changes --strict 后 archive：
+  2026-11-09-webview-dsh-022-adapt / 2026-11-19-webview-multi-instance / 2026-11-19-webview-warm-reuse /
+  2026-11-29-webview-apng-preview / 2026-12-22-app-size-memory-diet / 2026-12-22-inject-perf-and-assets / 2026-12-22-webview-dsh-030-adapt。
+- 两个旧 change 原本过不了严格校验，已修：warm-reuse 的 MODIFIED「网页直达按钮」delta 把旧「窗口复用」scenario 改名成两个新 scenario → 按 CLI 的整块替换闸门补回旧「窗口复用」scenario；
+  multi-instance 无 specs delta → 加 .openspec.yaml（schema: spec-driven / created: 2026-11-19 / skip_specs: true）。
+- 结果：openspec/changes 下只剩 archive/；openspec/specs/companion-app/spec.md 并入 10 条 requirement（+158 行）。
+- 流程：tar 本地 openspec → scp 到 vm1 → 解包 ~/osp-13424c → openspec validate/archive → tar 回 → 替换本地 openspec。
+
+## §7.74 注入 JS 清理：死哈希 + F4 + F3（App 1.34.25 / 185，2026-12-22）
+
+### 一、背景
+- 1.34.24 验收通过后，按用户「按你觉得合理的来」做低风险清理轮。
+- QA-13424-PERF §7 的 F3/F4 备注 + JS 侧残留的 9 处旧 CSS-module 哈希判据（CSS 侧 1.34.22 已删）。
+
+### 二、改动（只动两个 assets JS）
+- inject_narrow.js：删 `if(!sb)sb=querySelector('[class*=_2H3hWW_root]')` / 观察器 psb 的旧哈希兜底；pointerdown 侧栏判定改 `window.__bwSbEl` + position fixed；bwSess/bwSessFlush 在会话 id 变化后调 `window.__bwCmpFixTick()`（F4）。
+- inject_glass.js：isOv/isSb/skipBg/backdrop 的旧哈希判据删除（现宿主恒 false）；updVeil 改 `v.__dshVeilBg` expando 判同桶（F3）。
+- 长度：narrow 22878→22764 B；glass 20309→20034 B。
+
+### 三、验证
+- extract-injected-js.mjs --all：SYNTAX_OK ×2（narrow 22764 / glass 20034）。
+- headless 360×720 0.3.0-rc.4 probe-verify-fix2：CHECK rbZ 90 / 0.45 → 展开 0.92 / zauto → 收起 0.45 / z90 / x=-280；__bwDbg sb=hHd-Xa_root@280；EXCEPTIONS []。
+- bench 重跑：direct 中位 1.8ms；idle 8s 仅 bwQrChk 0.1ms + bwSess 0.8ms（20 calls）；diagOn genDelta 0、8 次 3.5ms。
+
+### 四、发版
+- 待填。
 
