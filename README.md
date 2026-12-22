@@ -52,7 +52,7 @@ DSH 宿主进程
 - 历史链路（已退役，别再配）：`hooks.json` 的 Stop/PreToolUse → `deploy/{work|windows}/dsh-ntfy-push`，作答走 `deploy/work/dsh-answer-bridge.mjs`。旧 hook 必须保持退役（现在是 `{"hooks":{}}`），否则双推
 - 全部凭据走外部文件，不入库（见 `deploy/README.md`）
 
-## APP 功能一览（v1.34.16）
+## APP 功能一览（v1.34.22）
 
 - 推送接收：前台服务 + `BOOT_COMPLETED` 自启（Android 16 适配）+ WS 断线自动重连
 - 通知即答：问题在通知栏原生渲染（单选/多选/自填），提交后 DSH 任务当场继续；应用内快答浮窗 + ComfyUI 生成的六套立绘成功动画（透明背景 webp）
@@ -69,6 +69,7 @@ DSH 宿主进程
 - **发版通知不再冒充网页入口（v1.34.15）**：每次发版后那条更新通知带的下载链接，曾被当成「本设备的网页地址」存下来，点头像进本设备就变成了下载 APP；现在下载类后缀一律不入册（卡片上的「打开」照样能下载），**已被污染的老版本升级后自己改回来**
 - **跨设备切换也不再重新加载（v1.34.16）**：每台 DSH 在网页窗口里各留一块 WebView（上限 3 台，按最久没碰的淘汰），切回另一台只是切显示——那台的会话、滚动位置、登录态全在原地，不重新加载（实测切回时日志是 `show … (visibility only)` + `reuse … (skip reload)`）
 - **适配 DSH 0.3.0（v1.34.21）**：侧栏收起状态改读 frame 的 `data-sidebar-collapsed`、侧栏根改结构定位（`_sidebarCol>*>_root`）——修好玻璃 alpha 与右面板 z-index 90 在 0.3.0 下的失效；展开/收起改由 body 子树属性观察器触发重算。顺带：OkHttp 每 host 并发上限抬到 64、关闭 allowBackup
+- **体积/内存优化（v1.34.22）**：6 张「活立绘」动画 WebP 隔帧重压（33→17 帧，12.0→5.5MB，APK 省 6.5MB）；`onTrimMemory` 内存吃紧时丢后台保温的 WebView；删掉 14 个失效的 CSS-module 哈希锚点
 
 ## 插件功能一览（`dsh-push-host` 0.7.38）
 

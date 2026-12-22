@@ -12,7 +12,7 @@
 
 | 字段 | 值 |
 |---|---|
-| **🚧 App v1.34.21 / 181 已发布，待用户真机验收：DSH 0.3.0 Web 注入层锚点修复（侧栏根结构定位 + data-sidebar-collapsed + 展开重跑 observer）** | 2026-12-22 审计 DSH 0.3.0-rc.4：注入层能跑但 3 处错位。① `bwPanelBg()` 按 `bwPrefix()` 找 `[class*='pI_x6G_root']`，侧栏根却是 `hHd-Xa_root`（不同 CSS-module 前缀）→ 回退 `bwFpSb()` 挑中 `wSkVaW_scrollBody@358`，`__bwBgEl=null`、玻璃 alpha 没落到根上。② 0.2.2 起就没有 `_collapsed` 类，`[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol']{z-index:90}` 早失效（收起态右面板可能被 z=80 的 sidebarCol 盖住）。③ 展开只改 frame 的 `data-sidebar-*`、不改根 class → `bwPanelBg` 的 observer 不触发。修法（WebActivity.kt 4 处）：结构定位 `[class*='_sidebarCol']>*>[class*='_root']`；exp 读 frame 的 `data-sidebar-collapsed`；右面板规则追加 `[data-sidebar-collapsed]` 选择器；新增 body 子树属性观察器（data-sidebar-collapsed/drawer）→ `bwPanelBg()`。顺手：OkHttp `dispatcher.maxRequestsPerHost=64`、`allowBackup=false`。headless 360×720 实测：收起 0.45/z90 → 展开 0.92/zauto → 收起 0.45/z90，全程无 JS 异常。发版 `release-fast -Version 1.34.21 -VersionCode 181`。详见 §7.69。 |
+| **✅ App v1.34.21 / 181 已发布，用户真机验收（2026-12-22「安装了最新版，好像没问题」）：DSH 0.3.0 Web 注入层锚点修复（侧栏根结构定位 + data-sidebar-collapsed + 展开重跑 observer）** | 2026-12-22 审计 DSH 0.3.0-rc.4：注入层能跑但 3 处错位。① `bwPanelBg()` 按 `bwPrefix()` 找 `[class*='pI_x6G_root']`，侧栏根却是 `hHd-Xa_root`（不同 CSS-module 前缀）→ 回退 `bwFpSb()` 挑中 `wSkVaW_scrollBody@358`，`__bwBgEl=null`、玻璃 alpha 没落到根上。② 0.2.2 起就没有 `_collapsed` 类，`[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol']{z-index:90}` 早失效（收起态右面板可能被 z=80 的 sidebarCol 盖住）。③ 展开只改 frame 的 `data-sidebar-*`、不改根 class → `bwPanelBg` 的 observer 不触发。修法（WebActivity.kt 4 处）：结构定位 `[class*='_sidebarCol']>*>[class*='_root']`；exp 读 frame 的 `data-sidebar-collapsed`；右面板规则追加 `[data-sidebar-collapsed]` 选择器；新增 body 子树属性观察器（data-sidebar-collapsed/drawer）→ `bwPanelBg()`。顺手：OkHttp `dispatcher.maxRequestsPerHost=64`、`allowBackup=false`。headless 360×720 实测：收起 0.45/z90 → 展开 0.92/zauto → 收起 0.45/z90，全程无 JS 异常。发版 `release-fast -Version 1.34.21 -VersionCode 181`。详见 §7.69。 |
 | **✅ App v1.34.20 / 180 已发布，用户真机验收通过（2026-12-11 08:56「验证通过」）：换主题后「进设备网页」不换装——把保温中的网页窗口结束掉，下次进设备走全新 onCreate** | 用户 2026-12-10 报「在 APP 主页设置主题后，进入对应设备后网页主题没有变化，只有完全退出 APP 后重新进去才会变」。根因：`WebActivity` 是 `singleTask` + 「关闭 = 退后台保温」（`leaveWarm` 只把 MainActivity `REORDER_TO_FRONT`，网页窗口与 WebView 全留在任务栈下一层），而 `MainActivity.showThemePicker()` 里那次 `recreate()` **只重建主页这一层** ⇒ 保温窗口的 `setTheme`、壁纸 ImageView、52% 立绘、顶栏配色与 `settings.forceDark`（`buildPage` 里按主题定值）全都停在旧主题那次 `onCreate`。修法（2 文件 34 行）：`WebActivity` companion 记一个 `WeakReference` 保温实例 + `dropWarmForTheme()`；`showThemePicker` 里主题**真的变了**才先 `finish()` 它，再 `recreate()` 主页 ⇒ 下次点设备卡 / 点推送都走全新 `onCreate`，主题/壁纸/注入/暗色档一次到位。刻意**不**用 `recreate()` 重建网页窗口：`singleTask` 的 recreate 复用的是**启动时那条 intent**，可能把用户刚点的那台设备换回更早的地址。代价：换主题后第一次进网页是全量重载（用户此前本来也得彻底退 App 才换，等价）。`onDestroy` 清引用，同一主题重选不触发。发版 `release-fast -Version 1.34.20 -VersionCode 180`。详见 §7.68。 |
 | **✅ App v1.34.19 / 179 已发布：1.34.18 的 APNG 预览修复真机无效（预览 src 是 blob:，URL 不能追加 query），重试改「原 URL 重设」** | 真机截图：文案已换成新提示但图仍不出 ⇒ auto 重试也失败。复核官方包源码找到第二层真因：ImageBody 是 `content.kind==='bytes'` ⇒ `new File([data],name,{type:mediaType})` ⇒ **`URL.createObjectURL`** ⇒ img.src 是 **`blob:` URL**，而 1.34.18 给它追加了 `?bwapng=1`——**带 query 的 blob URL 非法**，重试必死（用户内核能不能解 APNG 当时根本没测到）。修法一行级：`removeAttribute('src')` + 30ms 后**原 URL 重设**。模拟器 CDP 三格验机（geom-matrix 冷开口径，自造 4 帧 64×64 APNG）：A `blob:`+query→**error**（复现 bug）、B 纯 blob→**ok:64x64**、C remove+重设→**RELOADED loads=2**（重设必触发解码管线、onLoad 再火=App 侧官方回 ready）。发布 `release-fast -Version 1.34.19 -VersionCode 179 -NoNotify`，apk 16,937,297 B 线上两端点 sha256 一致，中文通知补发。**真机验收（2026-11-30 用户截图+确认）：只剩新提示 ⇒ 这台 vivo 核连 sync 路径都真解不了 APNG，定论**；提示文案即最终态，手机看 dog-run.webp/GIF。详见 §7.67。 |
 | **✅ App v1.34.18 / 178 已发布：DSH 侧栏「文档预览」打不开 APNG（「无法显示这张图片」）修好——官方预览的 async 解码兜底，注入层 auto 重试 + 具体格式提示** | 用户 2026-11-29 报 dsh-push 里 `dog-run.png`（APNG 动画）显示「无法显示这张图片」，同目录 GIF 正常。文案在官方包 `dsh-client-ui-sidebar-documentpreview` 的 ImageBody：`<img decoding='async' onLoad onError>`，含 acTL 的 PNG 在不支持 **async** 解码的内核（iQOO 13 vivo 核；Chromium 到 106 才支持）当场 onError ⇒ `setState('failed')` 落 `[role=alert]` 占位。文件与鉴权都没坏——同一文件桌面浏览器可显示首帧。修法：`WebActivity.apngFixJs()`（`docFrameJs()` 之后）——认官方 JSX 写死的稳定属性 `div[data-document-zoom-surface]`（面板 `hidden` 且 `img.naturalWidth===0` 即失败态），img 改 `decoding='auto'` + 同 URL 追加 `bwapng=1` 重发，官方 onLoad 自己回 ready；1.6s 后解码宽仍 0 ⇒ `[role=alert]` 改写「请用 GIF/WebP」具体提示。350ms 节流 observer + 600/2000ms 延迟扫描补晚开 tab；`img.__bwApng` 每张只重试一次。发布走首轮 `release-fast -Version 1.34.18 -VersionCode 178 -NoNotify`：vm1 gradle 45s、apk 16,937,293 B、线上 `?v=178` 200+sha256 一致、blog 下载钮同步、export 闸门 568 文本 0 泄漏；中文更新通知 fetch ntfy 补发。**真机验收中**（若只见新提示=该核连首帧都解不了，内容侧已备 dog-run.webp/gif）。详见 §7.66。 |
@@ -4839,5 +4839,37 @@ S1 进 A → S2 切 B（`reload host=<tailnet-work>:3080`）→ S3 回 A（`relo
 - 未跑模拟器（首轮口径）。
 
 ### 四、发版
-- 待填：release-fast.ps1 -Version 1.34.21 -VersionCode 181 的结果。
+- `release-fast.ps1 -Version 1.34.21 -VersionCode 181 -NoNotify` → vm1 gradle 55s → apk **16,937,889 B** → 线上 `?v=181` 200 + sha256 `6d348d83…` 一致 → blog 下载钮同步 → 公开镜像 **e1e9af5**（gitee/github/origin/main 四处一致）→ 中文更新通知手动补发 `DExVCdQHeSem`。
+- 提交 `d2436eb`（code+openspec+HANDOVER 第一次）。真机验收待用户。
+
+### 五、真机验收（2026-12-22）
+- 用户：「安装了最新版，好像没问题」。1.34.21 验收通过（首轮发包，未开模拟器）。
+- ⚠️ 2026-12-22 本机 Windows OpenSSH 的 ssh.exe 静默 exit 255（`ssh -V` 也空）；用 Git 的 ssh (`D:\Program\Git\usr\bin\ssh.exe`) 正常。本次 release 用 shim 目录（`C:\Users\<user>\Desktop\test\261222-dsh-push-audit\shim`：ssh.cmd/scp.cmd 剥掉 `-F NUL` 再调 Git ssh）前置到 PATH 跑的；下轮再遇到先试 Git ssh。
+
+## §7.70 APK 瘦身 + onTrimMemory + 死锚点清理（App 1.34.22 / 182，2026-12-22）
+
+### 一、背景
+- 1.34.21（DSH 0.3.0 注入层锚点修复）用户真机「安装了最新版，好像没问题」⇒ 继续审计 §4 的优化清单。
+- 本轮只做低风险三件：pose 动画体积、onTrimMemory、死锚点清理；轮询/WebActivity 拆分/cleartext/targetSdk 仍未动。
+
+### 二、改动
+- **pose 动画**：新增 `tools/shrink_pose_anim.py`（PIL：隔帧 33→17、duration 84→168ms、quality 80、method 6）。
+  `res/raw/pose_anim_*.webp` 6 张 12,037,092 → **5,510,454 B**（cheerful 1997818→911352 / confused 2077978→952602 /
+  maid 1979296→909254 / serious 2013946→919746 / shy 2023702→926308 / starry 1944352→891192）。
+  loop 2772→2856ms；首末帧 MAD 0.9–2.4/255（原相邻帧 MAD 3.5）。422×760 未变。
+- **`WebActivity.onTrimMemory`**：level ∈ {TRIM_MEMORY_RUNNING_LOW, RUNNING_CRITICAL, COMPLETE} 时把 `pages` 里
+  `key != shownKey` 的页 `removeView` + `destroy`（`dshpage trim level=… keep=…` 日志）；当前页保留；不处理 UI_HIDDEN。
+- **死锚点**：删除注入 CSS 里 14 个 v1.32 时代哈希规则（mAtvLq_header/headingBlock、hIlkoa_title/time、_9lTDKa_list、
+  _2H3hWW_iconButton/root/collapsed/toggle、_9lTDKa_searchButton/iconButton、EBLgjq_trigger、WgQWqa_main/chevron）。
+  JS 里旧哈希兜底（bwPanelBg 的 _2H3hWW_root 等）保留不动。
+- 版本号 1.34.22 / 182。
+
+### 三、验证
+- `extract-injected-js.mjs --all`：段 1 L631-1277 收 350 行 SYNTAX_OK（22554 B，原 23306）；段 2 SYNTAX_OK（漏收 1 行仍是 DiagPrefs 插值）。
+- headless Edge 360×720 0.3.0-rc.4 复跑：CHECK rbZ 90、TOGGLE 展开 → 0.92/zauto、AFTEREXP exp=1、COLLAPSE → 0.45/z90、EXCEPTIONS []。
+- PIL：6 张新 webp 均 17 帧、422×760、ANMF duration 168ms、总 2856ms；首末帧 MAD 0.9–2.4。
+- 未跑模拟器（首轮口径）。
+
+### 四、发版
+- 待填：release-fast.ps1 -Version 1.34.22 -VersionCode 182 的结果。
 

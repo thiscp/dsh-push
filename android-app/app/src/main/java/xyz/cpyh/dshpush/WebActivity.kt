@@ -632,8 +632,6 @@ class WebActivity : Activity() {
                         "if(document.getElementById('bw-narrow-fix'))return;" +
                         "var s=document.createElement('style');s.id='bw-narrow-fix';" +
                         "s.textContent=\"@media (max-width:1023px){" +
-                        "[class*='mAtvLq_header']{flex-wrap:wrap!important}" +
-                        "[class*='mAtvLq_headingBlock']{flex:1 1 100%!important;min-width:0}" +
                         // 127：[class*='_frame'] 子串匹配误伤消息流里的附件缩略图卡片 Nhu-QW_frame（类名也含 _frame），
                         // 被钉成 56px|1fr|0 三列后 img（width:100% = 列宽）只剩 56px、cover 居中裁切 ⇒ 缩略图左边被切，
                         // 56 恰等于收起栏宽，看着像"侧栏盖图"（实测卡片 x=212..321 与侧栏 x=0..56 不重叠）。
@@ -658,26 +656,6 @@ class WebActivity : Activity() {
                         // v1.34.21：DSH 0.2.2 起收起态没有 _collapsed 类（该判据已失效），0.3.0-rc.4 把状态写在
                         // frame 的 data-sidebar-collapsed 上 ⇒ 两条都保留：旧宿主走 :has()，新宿主走 data 属性。
                         "[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol'],[class*='_frame'][data-sidebar-collapsed] [class*='_rightbarCol']{position:relative!important;z-index:90!important}" +
-                        "[class*='hIlkoa_title']{min-width:0!important;flex-shrink:1!important}" +
-                        "[class*='hIlkoa_time']{flex-shrink:0!important;margin-left:8px!important}" +
-                        "[class*='_9lTDKa_list']{padding-bottom:40px!important}" +
-                        "[class*='_2H3hWW_iconButton']{min-width:40px!important;min-height:40px!important;" +
-                        "display:inline-flex!important;align-items:center!important;" +
-                        "justify-content:center!important;margin:-6px!important}" +
-                        "[class*='_2H3hWW_root']:not([class*='_2H3hWW_collapsed']) " +
-                        "[class*='_2H3hWW_toggle']{min-width:0!important;min-height:0!important;" +
-                        "margin:0!important}" +
-                        "[class*='_9lTDKa_searchButton'],[class*='_9lTDKa_iconButton']{" +
-                        "min-width:32px!important;min-height:40px!important;" +
-                        "display:inline-flex!important;align-items:center!important;" +
-                        "justify-content:center!important;margin:-6px -2px!important}" +
-                        "[class*='EBLgjq_trigger']{min-height:40px!important;margin:-6px 0!important}" +
-                        "[class*='WgQWqa_main']{min-height:40px!important;" +
-                        "display:inline-flex!important;align-items:center!important;" +
-                        "justify-content:center!important;margin:-8.5px 0!important}" +
-                        "[class*='WgQWqa_chevron']{min-width:20px!important;min-height:40px!important;" +
-                        "display:inline-flex!important;align-items:center!important;" +
-                        "justify-content:center!important;margin:-8.5px -3.9px -8.5px 1.3px!important}" +
                         // DSH 0.2.2 起导航行的 svg 挪进 span.glyph > div[data-slot]（不再是 button 直接子），
                         // DSH 核心自己那条 [data-dsh-market-nav-icon] > svg{display:none} 与第三方插件
                         // @michengai/dsh-agency-agents 的 [data-aag-nav-icon] > svg 双双失配，而它们的 ::before
@@ -2743,6 +2721,26 @@ class WebActivity : Activity() {
         // 老注入里没有 __dshDiagSet 时整个表达式是空操作。
         web?.evaluateJavascript(
             "window.__dshDiagSet&&window.__dshDiagSet(" + DiagPrefs.on(this) + ")", null)
+    }
+
+    /**
+     * v1.34.22：系统内存吃紧时先丢后台保温的 WebView（保留屏幕这页）。
+     * 3 块 WebView 每块几十 MB；TRIM_MEMORY_RUNNING_LOW/CRITICAL/COMPLETE 时把没在看的页
+     * 摘掉 destroy —— 下次点那台设备会重新建页（和 v1.34.16 的 LRU 淘汰同一条路径）。
+     * 不处理 TRIM_MEMORY_UI_HIDDEN（20）：那只是退后台，回来还要保温。
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) {
+            for (key in pages.keys.filter { it != shownKey }) {
+                val pg = pages.remove(key) ?: continue
+                (pg.web?.parent as? ViewGroup)?.removeView(pg.web)
+                pg.web?.destroy()
+            }
+            android.util.Log.d("dshpage", "trim level=" + level + " keep=" + pages.size)
+        }
     }
 
     override fun onDestroy() {
