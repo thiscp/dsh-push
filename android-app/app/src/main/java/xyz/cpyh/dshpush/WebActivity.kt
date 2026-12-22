@@ -655,8 +655,9 @@ class WebActivity : Activity() {
                         // 125 把 sidebarCol 抬到 z:80 后，收起态的侧栏反过来压住了右面板的左边缘（用户：「完全遮挡住一部分」，笔电是半透明能透出）。
                         // 笔电原生的绘制顺序是右面板在上、侧栏透过它的半透明底看得见 ⇒ 只在**收起态**把 rightbarCol 抬到 90 复原；
                         // 展开态不抬：侧栏仍压住面板（可点），四态矩阵量到的仍是侧栏自己的 0.92 —— 直抬 90 曾被矩阵拦下（expanded 侧栏 alpha 0.45）。
-                        // :has() 判据实测精确：收起态全页只有侧栏根带 _collapsed、展开态一个都没有；老 WebView 不认 :has() 就整条丢弃 = 退回 125 行为。
-                        "[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol']{position:relative!important;z-index:90!important}" +
+                        // v1.34.21：DSH 0.2.2 起收起态没有 _collapsed 类（该判据已失效），0.3.0-rc.4 把状态写在
+                        // frame 的 data-sidebar-collapsed 上 ⇒ 两条都保留：旧宿主走 :has()，新宿主走 data 属性。
+                        "[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol'],[class*='_frame'][data-sidebar-collapsed] [class*='_rightbarCol']{position:relative!important;z-index:90!important}" +
                         "[class*='hIlkoa_title']{min-width:0!important;flex-shrink:1!important}" +
                         "[class*='hIlkoa_time']{flex-shrink:0!important;margin-left:8px!important}" +
                         "[class*='_9lTDKa_list']{padding-bottom:40px!important}" +
@@ -1068,10 +1069,12 @@ class WebActivity : Activity() {
                 //   注意：DSH 的 bundle 里**外壳与侧栏根是两个不同哈希命名空间**（笔电外壳 BynINW_*
                 //   但侧栏根 _2H3hWW_*；VM1 是 pI_x6G_* / hHd-Xa_*），所以推导前缀只能当兜底：
                 //   先认已知的笔电锚点（那条路一行未变，遮罩 alpha 才不会被算错），再退到推导值。
-                "var sb=document.querySelector(\"[class*='_2H3hWW_root']\");" +
+                "var sb=document.querySelector(\"[class*='_sidebarCol']>*>[class*='_root']\");" +
+                "if(!sb)sb=document.querySelector(\"[class*='_2H3hWW_root']\");" +
                 "if(!sb&&pre)sb=document.querySelector(\"[class*='\" + pre + \"_root']\");" +
                 "var exp;" +
-                "if(sb){exp=sb.className.indexOf('_collapsed')<0;}" +
+                "if(sb){var fr0=document.querySelector(\"[class*='_frame']\");" +
+                "exp=fr0?(!fr0.hasAttribute('data-sidebar-collapsed')):(sb.className.indexOf('_collapsed')<0);}" +
                 "else{sb=g?g.sb:null;exp=!!g&&g.sbExpanded;" +
                 "if(!sb){sb=bwFpSb(window.innerWidth,window.innerHeight);" +
                 // ★ v1.33.4：工作VM/VM1 的侧栏是挂在 body 下的**满屏宽 portal 覆盖层**（真机浮层实测
@@ -1163,6 +1166,14 @@ class WebActivity : Activity() {
                 "new MutationObserver(function(){bwPanelBg();})" +
                 ".observe(psb,{attributes:true,attributeFilter:['class']});" +
                 "window.addEventListener('resize',function(){bwPanelBg();});}" +
+                // v1.34.21 (DSH 0.3.0): expand/collapse now toggles data-sidebar-collapsed on the
+                // frame and leaves the sidebar root class untouched => the class observer above
+                // never fires. Watch the frame attributes on the body subtree (survives remount).
+                "if(!window.__bwSidebarAttrObs){window.__bwSidebarAttrObs=1;" +
+                "new MutationObserver(function(ms){for(var mi=0;mi<ms.length;mi++){" +
+                "if(ms[mi].attributeName&&ms[mi].attributeName.indexOf('data-sidebar-')===0){bwPanelBg();return;}" +
+                "}}).observe(document.body,{attributes:true,subtree:true," +
+                "attributeFilter:['data-sidebar-collapsed','data-sidebar-drawer']});}" +
                 // ★ v1.32.16 D2：类名没命中的宿主上面那个观察器根本没挂 ⇒ 展开/收起
                 //   侧栏不会重跑几何修复。补一个**几何版**观察器：观察 body 子树的
                 //   class/style 变化 + resize，**合并去抖 250ms**（bwGeomFix 每跑一次都要

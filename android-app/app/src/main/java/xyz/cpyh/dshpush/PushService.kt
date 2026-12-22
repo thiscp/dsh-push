@@ -298,6 +298,9 @@ class PushService : Service() {
             .pingInterval(25, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .build()
+        // v1.34.21: OkHttp 默认 Dispatcher.maxRequestsPerHost=5 —— 订阅 6 台以上时，同一 ntfy host 的
+        // 第 6 条 WebSocket 会在 Dispatcher 队列里排队，永远连不上。抬到 64。
+        client!!.dispatcher.maxRequestsPerHost = 64
         createChannels()
         // 旧版本残留的服务通知（ID=1，顶着 vivo 主题化的旧图标）显式清掉，
         // 新通知换 ID=2 重发，确保小图标真正换成鲸鱼剪影

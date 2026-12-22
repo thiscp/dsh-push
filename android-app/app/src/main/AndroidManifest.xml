@@ -26,6 +26,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:usesCleartextTraffic="true"
+        android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <!-- 启动器图标要回到「上次的现场」（v1.32.35）：MainActivity 原先是 singleTask，而它是任务根 +
              LAUNCHER 目标 ⇒ 用户按 Home 退到桌面、再点图标时，Android 会把任务栈**清到根 Activity**，

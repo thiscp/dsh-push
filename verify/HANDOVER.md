@@ -12,7 +12,8 @@
 
 | 字段 | 值 |
 |---|---|
-| **✅ App v1.34.20 / 180 已发布（待用户真机验收）：换主题后「进设备网页」不换装——把保温中的网页窗口结束掉，下次进设备走全新 onCreate** | 用户 2026-12-10 报「在 APP 主页设置主题后，进入对应设备后网页主题没有变化，只有完全退出 APP 后重新进去才会变」。根因：`WebActivity` 是 `singleTask` + 「关闭 = 退后台保温」（`leaveWarm` 只把 MainActivity `REORDER_TO_FRONT`，网页窗口与 WebView 全留在任务栈下一层），而 `MainActivity.showThemePicker()` 里那次 `recreate()` **只重建主页这一层** ⇒ 保温窗口的 `setTheme`、壁纸 ImageView、52% 立绘、顶栏配色与 `settings.forceDark`（`buildPage` 里按主题定值）全都停在旧主题那次 `onCreate`。修法（2 文件 34 行）：`WebActivity` companion 记一个 `WeakReference` 保温实例 + `dropWarmForTheme()`；`showThemePicker` 里主题**真的变了**才先 `finish()` 它，再 `recreate()` 主页 ⇒ 下次点设备卡 / 点推送都走全新 `onCreate`，主题/壁纸/注入/暗色档一次到位。刻意**不**用 `recreate()` 重建网页窗口：`singleTask` 的 recreate 复用的是**启动时那条 intent**，可能把用户刚点的那台设备换回更早的地址。代价：换主题后第一次进网页是全量重载（用户此前本来也得彻底退 App 才换，等价）。`onDestroy` 清引用，同一主题重选不触发。发版 `release-fast -Version 1.34.20 -VersionCode 180`。详见 §7.68。 |
+| **🚧 App v1.34.21 / 181 已发布，待用户真机验收：DSH 0.3.0 Web 注入层锚点修复（侧栏根结构定位 + data-sidebar-collapsed + 展开重跑 observer）** | 2026-12-22 审计 DSH 0.3.0-rc.4：注入层能跑但 3 处错位。① `bwPanelBg()` 按 `bwPrefix()` 找 `[class*='pI_x6G_root']`，侧栏根却是 `hHd-Xa_root`（不同 CSS-module 前缀）→ 回退 `bwFpSb()` 挑中 `wSkVaW_scrollBody@358`，`__bwBgEl=null`、玻璃 alpha 没落到根上。② 0.2.2 起就没有 `_collapsed` 类，`[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol']{z-index:90}` 早失效（收起态右面板可能被 z=80 的 sidebarCol 盖住）。③ 展开只改 frame 的 `data-sidebar-*`、不改根 class → `bwPanelBg` 的 observer 不触发。修法（WebActivity.kt 4 处）：结构定位 `[class*='_sidebarCol']>*>[class*='_root']`；exp 读 frame 的 `data-sidebar-collapsed`；右面板规则追加 `[data-sidebar-collapsed]` 选择器；新增 body 子树属性观察器（data-sidebar-collapsed/drawer）→ `bwPanelBg()`。顺手：OkHttp `dispatcher.maxRequestsPerHost=64`、`allowBackup=false`。headless 360×720 实测：收起 0.45/z90 → 展开 0.92/zauto → 收起 0.45/z90，全程无 JS 异常。发版 `release-fast -Version 1.34.21 -VersionCode 181`。详见 §7.69。 |
+| **✅ App v1.34.20 / 180 已发布，用户真机验收通过（2026-12-11 08:56「验证通过」）：换主题后「进设备网页」不换装——把保温中的网页窗口结束掉，下次进设备走全新 onCreate** | 用户 2026-12-10 报「在 APP 主页设置主题后，进入对应设备后网页主题没有变化，只有完全退出 APP 后重新进去才会变」。根因：`WebActivity` 是 `singleTask` + 「关闭 = 退后台保温」（`leaveWarm` 只把 MainActivity `REORDER_TO_FRONT`，网页窗口与 WebView 全留在任务栈下一层），而 `MainActivity.showThemePicker()` 里那次 `recreate()` **只重建主页这一层** ⇒ 保温窗口的 `setTheme`、壁纸 ImageView、52% 立绘、顶栏配色与 `settings.forceDark`（`buildPage` 里按主题定值）全都停在旧主题那次 `onCreate`。修法（2 文件 34 行）：`WebActivity` companion 记一个 `WeakReference` 保温实例 + `dropWarmForTheme()`；`showThemePicker` 里主题**真的变了**才先 `finish()` 它，再 `recreate()` 主页 ⇒ 下次点设备卡 / 点推送都走全新 `onCreate`，主题/壁纸/注入/暗色档一次到位。刻意**不**用 `recreate()` 重建网页窗口：`singleTask` 的 recreate 复用的是**启动时那条 intent**，可能把用户刚点的那台设备换回更早的地址。代价：换主题后第一次进网页是全量重载（用户此前本来也得彻底退 App 才换，等价）。`onDestroy` 清引用，同一主题重选不触发。发版 `release-fast -Version 1.34.20 -VersionCode 180`。详见 §7.68。 |
 | **✅ App v1.34.19 / 179 已发布：1.34.18 的 APNG 预览修复真机无效（预览 src 是 blob:，URL 不能追加 query），重试改「原 URL 重设」** | 真机截图：文案已换成新提示但图仍不出 ⇒ auto 重试也失败。复核官方包源码找到第二层真因：ImageBody 是 `content.kind==='bytes'` ⇒ `new File([data],name,{type:mediaType})` ⇒ **`URL.createObjectURL`** ⇒ img.src 是 **`blob:` URL**，而 1.34.18 给它追加了 `?bwapng=1`——**带 query 的 blob URL 非法**，重试必死（用户内核能不能解 APNG 当时根本没测到）。修法一行级：`removeAttribute('src')` + 30ms 后**原 URL 重设**。模拟器 CDP 三格验机（geom-matrix 冷开口径，自造 4 帧 64×64 APNG）：A `blob:`+query→**error**（复现 bug）、B 纯 blob→**ok:64x64**、C remove+重设→**RELOADED loads=2**（重设必触发解码管线、onLoad 再火=App 侧官方回 ready）。发布 `release-fast -Version 1.34.19 -VersionCode 179 -NoNotify`，apk 16,937,297 B 线上两端点 sha256 一致，中文通知补发。**真机验收（2026-11-30 用户截图+确认）：只剩新提示 ⇒ 这台 vivo 核连 sync 路径都真解不了 APNG，定论**；提示文案即最终态，手机看 dog-run.webp/GIF。详见 §7.67。 |
 | **✅ App v1.34.18 / 178 已发布：DSH 侧栏「文档预览」打不开 APNG（「无法显示这张图片」）修好——官方预览的 async 解码兜底，注入层 auto 重试 + 具体格式提示** | 用户 2026-11-29 报 dsh-push 里 `dog-run.png`（APNG 动画）显示「无法显示这张图片」，同目录 GIF 正常。文案在官方包 `dsh-client-ui-sidebar-documentpreview` 的 ImageBody：`<img decoding='async' onLoad onError>`，含 acTL 的 PNG 在不支持 **async** 解码的内核（iQOO 13 vivo 核；Chromium 到 106 才支持）当场 onError ⇒ `setState('failed')` 落 `[role=alert]` 占位。文件与鉴权都没坏——同一文件桌面浏览器可显示首帧。修法：`WebActivity.apngFixJs()`（`docFrameJs()` 之后）——认官方 JSX 写死的稳定属性 `div[data-document-zoom-surface]`（面板 `hidden` 且 `img.naturalWidth===0` 即失败态），img 改 `decoding='auto'` + 同 URL 追加 `bwapng=1` 重发，官方 onLoad 自己回 ready；1.6s 后解码宽仍 0 ⇒ `[role=alert]` 改写「请用 GIF/WebP」具体提示。350ms 节流 observer + 600/2000ms 延迟扫描补晚开 tab；`img.__bwApng` 每张只重试一次。发布走首轮 `release-fast -Version 1.34.18 -VersionCode 178 -NoNotify`：vm1 gradle 45s、apk 16,937,293 B、线上 `?v=178` 200+sha256 一致、blog 下载钮同步、export 闸门 568 文本 0 泄漏；中文更新通知 fetch ntfy 补发。**真机验收中**（若只见新提示=该核连首帧都解不了，内容侧已备 dog-run.webp/gif）。详见 §7.66。 |
 | **✅ App v1.34.17 / 177 已发布：「DSH 里的 HTML 预览一片空白」修好——Android WebView 不加载 `blob:` iframe，注入改写成 `srcdoc`** | 用户 23:01 报「dsh-push 突然无法打开 HTML」。**不是文件/推送坏**：同一台机器桌面 Edge 158 在 360×800 下同一文件正常渲染（与用户截图同款界面，几何逐像素对得上）。App 内 CDP 三格对照（WebView 133.0.6943.137）定性：**A** `blob:`+`sandbox=allow-scripts` 永不触发 load（空白）、**B** `srcdoc`+`sandbox=""` 正常、**C** `blob:` 无 sandbox 同样不 load ⇒ **与 sandbox 无关，是 WebView 不把 `blob:` 当 iframe 文档加载**（静默失败，控制台零报错）。而 DSH 0.2.2 的 HTML 预览正是 `<iframe src=blob:>`（`ui-sidebar-documentpreview/src/client/html/HtmlBody.tsx` L68，仅在「设置→通用→显示代码工作视图」开启时走这条交互分支）⇒ 升级到 0.2.2 之后突然坏。修法：`WebActivity.docFrameJs()`——认 `iframe[data-html-preview][src^=blob:]`，父文档同源 `fetch` 回文本改写成 `srcdoc`（sandbox 原样），MutationObserver + 500ms×60 兜底 + 2.5s 低频，`__bwDoc` 幂等闸门防自激；真载荷（36 KB 引导文档）在同一 WebView 实测：改前空白、改后完整渲染且 SMIL 动画在跑。发布 `SUMMARY: 10/10`（geom-matrix 超时按 ENV 放行），线上 `?v=177` = 16,936,777 B。**用户真机验证通过**（接下来一句原话：「之前的能正常打开」）。模拟器侧 177 包冒烟七格全过：① 带标记的 `blob:` 预览帧被自动改写成 `srcdoc` 并完整渲染（SMIL 在跑）② 静态分支（`srcdoc`+`sandbox=""`）原样不动 ③ 普通 http iframe（浏览器 tab 那种，无标记）不动且能加载 ④ 无标记的 `blob:` iframe 不动 ⑤ `<img>` 的 blob（图片预览）照常加载 1280×1240 ⑥ 玻璃化/窄屏/鲸鱼钮注入仍活（body transparent、`__bwPanelBg`/`__dshApply` 在、`#bw-whale-fab` 在 360 宽）⑦ 侧栏开关点得动、无新增控制台报错。 |
@@ -4803,3 +4804,40 @@ S1 进 A → S2 切 B（`reload host=<tailnet-work>:3080`）→ S3 回 A（`relo
 - 编译：vm1 `gradle assembleDebug`（本脚本内），失败即不上传。
 - 真机（用户自测）：① 进某台设备 → 顶栏「关闭」（保温）→ 主页换主题 → 再点同一台设备：**壁纸/立绘/顶栏配色/网页暗色档同时变**；② 再进第二台设备仍正常（多页实例重建后 `pages` 仍是 3 台上限）；③ 不换主题反复进出仍应「秒开」（保温逻辑未被破坏）。
 - 若真机仍有「进去没换」：第二轮开模拟器，用 `verify/{cdp,state,ui}.mjs` 复现，先采 `dumpsys activity activities` 确认点设备时是否真的走 `onNewIntent`（而不是新起实例）。
+
+### 四、真机验收（2026-12-11 08:56，用户一句「验证通过」）
+- 首轮发包即通过，未开模拟器、无需第二轮 ⇒ 判据链成立：保温窗口（singleTask + `leaveWarm`）确实跨过了 `setTheme`/壁纸/立绘/顶栏配色/`forceDark`，结束它即可让下次进入走全新 `onCreate`。
+- 版本溯源：`fba5d7c`（1.34.20 / 180）、apk 16,937,765 B、`?v=180` sha256 `947b5a89…`、公开镜像 `9d6f776`。问题**关闭**。
+
+## §7.69 DSH 0.3.0 Web 注入层锚点修复（App 1.34.21 / 181，2026-12-22）
+
+### 一、背景（审计）
+- 版本：App 1.34.20/180；host-plugin 0.7.38；DSH 0.3.0-rc.4（12-17 npm latest；App 最后一次改是 12-11，之后没适配）。
+- 审计报告：C:\Users\<user>\Desktop\test\261222-dsh-push-audit\dsh-push-审计报告-20261222.md（含 headless 探测脚本与读数）。
+- host-plugin 侧 API 全在（user-questions/request、tools/pre-execute、tools/post-execute、agent/turn-stopping、ctx.userQuestions.answer、sessionProjections.stateOf、ctx.agents、settings.general.item、plugins.bundle.config）；升级后 web.log 仍 `relay ready host=laptop topic=dsh`。
+- 用 headless Edge 360×720 打开 127.0.0.1:3081 的 0.3.0-rc.4 Web，原样 evaluate 两段注入 JS（extract-injected-js.mjs --all）：无异常；展开侧栏 280 正常。
+- 三处错位：
+  1. `bwPanelBg()` 的 `sb`：`bwPrefix()`=pI_x6G 找 `pI_x6G_root` 落空（侧栏根是 `hHd-Xa_root`）→ 回退 `bwFpSb()` 挑中 `wSkVaW_scrollBody@358`，`__bwBgEl=null`、根背景原生 rgb(27,27,28)。
+  2. `_collapsed` 类 0.2.2 起不存在 → `[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol']{z-index:90}` 永不命中（v1.33.20 的右面板修复失效）。
+  3. 展开/收起只改 frame 的 `data-sidebar-collapsed`（+drawer），sidebar 根 class 不变 → 原来的 class observer 不触发，`__bwDbg` 停在收起态、alpha 不更新。
+- 另：20 个硬编码 class 锚点里 14 个 0.2.2/0.3.0 都 0 命中（v1.32 遗留死代码，未清）；`#dsh-theme-veil` 两版都不存在（死守卫）。
+- 0.3.0 新东西：官方 Web 远程连接（QR 登录 / 30 天 Remote cookie / 设备配对，默认挂载 dsh-web-app）——与 #syslink / 扫码配对重叠，留待评估（未改）。
+
+### 二、改动（WebActivity.kt + PushService.kt + AndroidManifest.xml）
+- CSS：`[class*='_frame']:has([class*='_collapsed']) [class*='_rightbarCol'],[class*='_frame'][data-sidebar-collapsed] [class*='_rightbarCol']{position:relative!important;z-index:90!important}`（旧 :has 保留）。
+- `bwPanelBg()`：`var sb=document.querySelector("[class*='_sidebarCol']>*>[class*='_root']")` 优先（实测 hHd-Xa_root），再退 `_2H3hWW_root` / prefix 推导；`exp` 读 frame 的 `data-sidebar-collapsed`（无 frame 时退旧 class 判据）。
+- 新增 `window.__bwSidebarAttrObs`：body 子树 attributes（attributeFilter data-sidebar-collapsed / data-sidebar-drawer）→ `bwPanelBg()`；子树观察可跨 frame 重建。
+- `PushService.kt`：`client!!.dispatcher.maxRequestsPerHost = 64`（OkHttp 默认 5 ⇒ 第 6 台设备同一 ntfy host 的 WS 会排队）。
+- `AndroidManifest.xml`：`android:allowBackup="false"`。
+- 未做（留给后续）：死锚点清理、APK 12.2MB 立绘瘦身、4 个 setInterval、WebActivity 拆分、onTrimMemory、cleartext 白名单、targetSdk 35。
+
+### 三、验证（headless，360×720，DSH 0.3.0-rc.4）
+- 注入后：`__bwDbg` = `pre=pI_x6G sb=hHd-Xa_root hHd-Xa@280 exp=0 pinned=0 vw=360 narrow=0`；root bg `rgba(27,27,28,0.45)`；rightbarCol z=90。
+- 点「打开侧边栏」：`exp=1`、root bg `rgba(27,27,28,0.92)`、rightbarCol z=auto、frameCols `0px 360px 0px`。
+- 再点「收起侧边栏」：`exp=0`、bg 0.45、z=90、x=-280；`Runtime.exceptionThrown` 0。
+- 语法闸：`extract-injected-js.mjs --all` 2 段 SYNTAX_OK（漏收 1 行是既有 DiagPrefs 插值）。
+- 未跑模拟器（首轮口径）。
+
+### 四、发版
+- 待填：release-fast.ps1 -Version 1.34.21 -VersionCode 181 的结果。
+

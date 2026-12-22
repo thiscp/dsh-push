@@ -10,8 +10,8 @@ android {
         applicationId = "xyz.cpyh.dshpush"
         minSdk = 26
         targetSdk = 34
-        versionCode = 180
-        versionName = "1.34.20"
+        versionCode = 181
+        versionName = "1.34.21"
     }
     buildTypes {
         release {
