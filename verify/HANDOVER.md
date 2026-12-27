@@ -12,7 +12,8 @@
 
 | 字段 | 值 |
 |---|---|
-| **🚧 App v1.34.26 / 186 已发布，待用户真机验收：悬浮鲸鱼钮图标错乱修复——只从 `[data-slot=sidebar.brand.mark]` 克隆 logo，找不到就保留 🐳 并 400ms×20 重试** | 用户报遗留问题：打开 APP 进某台 DSH 加载慢时悬浮按钮图标错误（截图显示的是账号头像「m」）。根因：`bwFab()` 的 logo 克隆用 `sc.querySelector('img')||sc.querySelector('svg')`——慢加载时品牌标 slot 还没渲染，先找到的是 sidebar.settings 里的账号头像 img；且 `f.__bwLogo=1` 后不再重试。修：只认 `[data-slot='sidebar.brand.mark'] svg,img`；找不到保持 🐳 + `f.__bwLogoTry` 400ms 重试 ≤20 次（8s）。headless 模拟（清空 brand mark + 假头像 img）：fab 保持 🐳 无 img；恢复 brand mark 后 1.2s 内克隆到正确 svg；正常路径 hasSvg=true。发版 release-fast -Version 1.34.26 -VersionCode 186。详见 §7.75。 |
+| **⏳ App v1.34.27 / 187 已发布，待用户真机验收：适配 DSH 0.4.0 新建对话页——顶栏图标移开 28px 避让 + Quick Return 忽略隐藏侧栏滚动区 + 鲸鱼钮按 data 属性跨动画定位** | 用户升级 0.4.0-rc.1 后报新建对话页控件重叠、无刷新/关闭按钮。headless（360×720 DPR4、Android WebView UA、DSH 0.4.0-rc.1）定位三处：① DSH 0.4.0 新增 `shell.leading`「打开侧边栏」x12..40 与 `dsh-unlag` 1.17.20 的 `conversation.header.leading`「解除卡顿」x20..48 重叠 560px²（原始页面即重叠）→ 注入 CSS `[data-sidebar-drawer] [data-conversation-header-leading]{margin-left:28px!important}`，改后 x48..76 无交叠；② `bwFabOpen` 只看侧栏几何，过渡动画开始时属性已变但 root 仍可见 → 收起后鲸鱼停在展开位 x310..354 压「智能编排」与输入卡，打开反向又停半隐 → drawer 模式改看 `data-sidebar-collapsed` + `__bwSidebarSettle` 80/260/520ms 复查，实测收起 x338（半隐）、展开 x310（全显）、root bg 0.45↔0.92；③ Quick Return `bwQrChk` 把隐藏的 `hHd-Xa_scrollArea`（x=-276,vis=hidden,ch548,sh712）当正文滚动区，建新对话后顶栏永不恢复 → `bwScrollable` 只认视口内可见元素、无候选或 scrollTop≤4 即 `setBar(true)`；`bwSess` 会话 id 变化（含变空）也立即 `setBar(true)`。复现脚本在 `261227-dsh-push-040\`；未改 Kotlin/host-plugin。发版 `release-fast -Version 1.34.27 -VersionCode 187`。详见 §7.76。 |
+| **✅ App v1.34.26 / 186 已发布，用户验收（2026-12-22「好像没问题了」）：悬浮鲸鱼钮图标错乱修复——只从 `[data-slot=sidebar.brand.mark]` 克隆 logo，找不到就保留 🐳 并 400ms×20 重试** | 用户报遗留问题：打开 APP 进某台 DSH 加载慢时悬浮按钮图标错误（截图显示的是账号头像「m」）。根因：`bwFab()` 的 logo 克隆用 `sc.querySelector('img')||sc.querySelector('svg')`——慢加载时品牌标 slot 还没渲染，先找到的是 sidebar.settings 里的账号头像 img；且 `f.__bwLogo=1` 后不再重试。修：只认 `[data-slot='sidebar.brand.mark'] svg,img`；找不到保持 🐳 + `f.__bwLogoTry` 400ms 重试 ≤20 次（8s）。headless 模拟（清空 brand mark + 假头像 img）：fab 保持 🐳 无 img；恢复 brand mark 后 1.2s 内克隆到正确 svg；正常路径 hasSvg=true。发版 release-fast -Version 1.34.26 -VersionCode 186。详见 §7.75。 |
 | **✅ App v1.34.25 / 185 已发布，用户验收（2026-12-22「升级了最新版，似乎没什么问题」）：注入 JS 清理（9 处旧哈希判据删除）+ F4 会话切换补 __bwCmpFixTick + F3 纱罩 expando 缓存** | 1.34.24 验收通过后的清理轮：inject_narrow.js 删 `_2H3hWW_root` 3 处兜底（结构选择器已是主路）+ pointerdown 改 __bwSbEl + bwSess 检测会话变化时调 __bwCmpFixTick（F4 空白草稿切会话缺口）；inject_glass.js 删 isOv/isSb/skipBg/backdrop 里旧哈希判据 + updVeil 改 v.__dshVeilBg expando（F3）。语法闸 SYNTAX_OK；headless 0.45↔0.92 / z90↔auto / sb=hHd-Xa_root@280 / 无异常；bench idle 8s 0.9ms、direct 1.8ms、diagOn genDelta 0。发版 release-fast -Version 1.34.25 -VersionCode 185。详见 §7.74。 |
 | **✅ App v1.34.24 / 184 已发布，用户验收通过（2026-12-22「验收通过」）：注入层性能优化（apply 增量脏扫 + 定时器事件化）+ 注入 JS 迁 assets（WebActivity 2733→1415 行）** | 团队 dsh-push-13424-perf（perf-analyst→developer→verifier）5 任务全完成；Agency 专家：Software Architect 评审 assets 迁移、Frontend Developer 3 条 perf 建议（落盘 261222-dsh-push-audit\expert-*.md）。① apply 拆 processEl + applyIncremental（纯新增脏扫；removed/resize/侧栏根/cbmT/2s 对账→全扫；bulk>200→全扫 F1）；observer 改 flushDirty。② cbmDone 认 __dshWhy==='bg15'；dshDiag 仅开启时 interval + observer 忽略 HUD；bwCmpFix 事件化。③ 注入 JS 迁 assets/inject_narrow.js 22932B + inject_glass.js 20309B（__DSH_DIAG_ON__ 占位符），WebActivity 2733→1415 行；extract-injected-js 重写。headless：8 批 39→15.2–15.8ms、idle 16.4→2.5–3.0ms、diagOn apply 8→0、bulk3000 66.9→21.7–28.7ms 全量。发版 `release-fast -Version 1.34.24 -VersionCode 184`。详见 §7.72。 |
 | **🚧 App v1.34.23 / 183 已发布，待用户真机验收：回退 pose 动画素材（33 帧原样，APK 回到 16.9MB）——保留 onTrimMemory + 死锚点清理** | 用户 1.34.22 反馈「感觉效果没之前好，只是立绘的帧率应该不影响我们APP的性能吧」⇒ 帧率只影响那支动画自身顺滑度（33→17 帧 ≈ 12→6fps），不是 App 运行时性能项；1.34.22 省的是 APK 体积。1.34.23 把 6 张 res/raw/pose_anim_*.webp 恢复成 1.34.21 的 33 帧原素材（逐字节相同），删 tools/shrink_pose_anim.py；onTrimMemory 与死锚点清理保留。发版 `release-fast -Version 1.34.23 -VersionCode 183`。详见 §7.71。 |
@@ -4976,6 +4977,43 @@ S1 进 A → S2 切 B（`reload host=<tailnet-work>:3080`）→ S3 回 A（`relo
 - 模拟慢加载：清空 brand mark 内容 + 往 sidebar 塞一个 fake img → 注入两段 JS 后 fab text=🐳、hasImg=false、hasSvg=false、tryN=3、logo=false（不再克隆头像）。
 - 恢复 brand mark → 1.2s 内 fab hasSvg=true、text=''、logo=true（重试成功，克隆到 24px 的 brand svg）。
 - 正常路径（brand mark 在）：注入后 hasSvg=true、无异常；extract-injected-js --all 两段 SYNTAX_OK（narrow 22914）。
+
+### 五、发版
+- `release-fast.ps1 -Version 1.34.26 -VersionCode 186 -NoNotify` → vm1 gradle 19s → apk **16,942,330 B** → 线上 `?v=186` 200 + sha256 `7f0e4fb3…` 一致 → blog 同步 → 公开镜像 **80ce687** → 中文通知手动补发 `kMax2bJO1oWz`。
+- 提交 `9872b7f`。真机验收待用户（判据：进慢加载的 DSH，悬浮钮应显示鲸鱼 logo 而不是账号头像；若短暂显示 🐳 后 1-2s 内换成 logo 也算正常）。
+
+### 六、真机验收（2026-12-22）
+- 用户：「好像没问题了」。1.34.26 验收通过。
+
+## §7.76 适配 DSH 0.4.0 新建对话页：顶栏图标让位 + Quick Return 看门狗 + 鲸鱼钮过渡定位（App 1.34.27 / 187，2026-12-27）
+
+### 一、用户现象（Screenshot_20261227_124215.jpg，2026-12-27 12:42）
+- 「新建对话后感觉也有控件重叠，还有没有显示刷新和关闭页面的按钮。我能更新到了0.4.0看看怎么优化」
+- 截图：顶部无 App 原生工具栏（DSH 网页 · laptop / 刷新 / 关闭）；左上角侧栏图标与另一图标叠在一起；右侧鲸鱼钮整颗压在「智能编排」下拉箭头与输入卡右上角。
+- 运行环境实测：进程 PID 3880 由 `C:\Users\<user>\node-v24\node.exe C:\Users\<user>\dsh-npm-0.4.0-rc.1\node_modules\@deepseek-ai\dsh\lib\bin.js --profile web --no-open --host 127.0.0.1 --port 3081 ...` 启动，@deepseek-ai/dsh 实际版本 **0.4.0-rc.1**（不是正式 0.4.0）。
+- 宿主侧：web.log 仍有 `[dsh-push-host] relay ready host=laptop topic=dsh poll=3000ms claimForeground=on`，host-plugin 0.7.38 在 0.4.0-rc.1 上能加载运行。
+
+### 二、根因（headless Edge 360×720 DPR4，Android WebView-style UA + touch，DSH 0.4.0-rc.1）
+1. **顶栏图标重叠**：原始页面（未注入 App JS）里 `[data-slot=shell.leading]`「打开侧边栏」button x=12..40,y=11..39 与 `[data-slot=conversation.header.leading]`「解除卡顿」button x=20..48,y=11..39 交叠 560px²。
+   - 0.4.0 新增 shell.leading 抽屉入口；`dsh-unlag` 1.17.20 在 conversation.header.leading 注入 blank-session 的 ReloadButton。0.4.0 的 `--dsh-frame-leading-clearance:48px` 只补给 titleRow，没补给 headerLeading。
+   - 不是 App 注入造成（原始 DOM 已重叠）；应用内的 starry 壁纸/玻璃不影响。
+2. **鲸鱼钮压控件**：`bwFabOpen()` 原用侧栏根 `r.right>1`，0.4.0 收起时 attr 立刻变 `data-sidebar-collapsed=true`，但 CSS 过渡 ~250ms 内 root 仍在屏内（实测 t0 root x=0,r=280；60ms x=-49；150ms x=-266；260ms 才 hidden）→ 收起瞬间 bwFabOpen 认为展开，放到 x=310..354，之后无重算；与 agentPreset 重叠 60px²、composer bar 重叠 506px²。打开时反向：attr 先移除、root 还在屏外 → 停在 x=338 半隐。
+3. **没有刷新/关闭按钮**：原生顶栏被 Quick Return 隐藏后不再恢复。`bwQrChk()` 找 `clientHeight>=400 && scrollHeight>clientHeight+50` 不筛可见性，缓存 `hHd-Xa_scrollArea`（隐藏侧栏里的滚动区 x=-276,right=-2,ch=548,sh=712,visibility=hidden）；即使新建对话页 body 高 720=视口无正文滚动，它仍认为可滚 → 永不在 setBar(true)。复现：注入后造可见 fake scroller 原生滚 3 次→barShow [true,false]；移除 fake 等 7s→仍只有 true,false，`__bwScroller=hidden scrollArea`。
+
+### 三、改动（仅 inject_narrow.js 资产）
+- CSS 追加：`[class*='_frame'][data-sidebar-drawer] [data-conversation-header-leading]{margin-left:28px!important}`（media max-width:1023px）。
+- `bwFabOpen()`：frame 有 `data-sidebar-drawer` 时 `return !fr.hasAttribute('data-sidebar-collapsed')`；否则旧几何 fallback。
+- `__bwSidebarSettle`：data-sidebar-* observer 立即 `bwPanelBg()` + 80/260/520ms 复查（旧 timers 清除）；观察 `data-sidebar-collapsed`/`data-sidebar-drawer`。
+- `bwScrollable(e)`：element connected、rect width>0/height>=400/right>1/bottom>1/left<vw/top<vh、clientHeight>=400、scrollHeight>clientHeight+50、computed visibility!=hidden && display!=none。`bwQrChk` 只用它；无 best 或 best.scrollTop<=4 → `setBar(true)`；缓存不满足就重扫。
+- `bwSess()`：v===__bwLs return；先 `__bwLs=v; setBar(true); if(!v)return;` 再原 cmp tick/saveSess；新建对话清空 session 时立即恢复原生顶栏。
+- 版本 1.34.27 / 187。
+
+### 四、验证（headless 360×720，DSH 0.4.0-rc.1，修复后）
+- `extract-injected-js.mjs --all`：narrow 23894 B SYNTAX_OK；glass 20034 B SYNTAX_OK。
+- 原始 baseline 顶按钮：shell.leading x12..40、header.leading x20..48（重叠）；修复后注入：x12..40 与 x48..76，按钮对重叠 `pairs: []`；右侧 corner x320..348 未变。
+- 鲸鱼 right,y=.5：初始收起 x=338（半隐）；打开→x=310（全显）；关侧栏 t=0 立即 x=338 且动画过程保持，无控件重叠；rootBg 收起 rgba(27,27,28,0.45)、展开 0.92，bodyBg rgba(0,0,0,0)，__bwDbg sb=hHd-Xa_root@280；注入两段 exception null。
+- Quick Return 复现：原生 fake scroll 3 次 → barShow [true,false]；移除 fake 后看门狗 `barShow(true)`（t=15478）恢复；`__bwScroller` 不再缓存隐藏 scrollArea。
+- 未跑模拟器（首轮口径）；真机验收由用户安装 1.34.27 后确认。
 
 ### 五、发版
 - 待填。

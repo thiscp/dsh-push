@@ -1157,3 +1157,46 @@ MUST NOT 用 `web.getUrl()` 或被重定向改写过的 `lastUrl` —— 入口�
 - **WHEN** 用户点顶栏「关闭」回到 App 主页，随后再点同一台设备的入口
 - **THEN** 网页窗口此前 SHALL NOT 被 `destroy()`（关闭 = 把窗口留在任务栈下层），再进仍是秒开；
   彻底关闭由用户在最近任务里划掉卡片完成
+
+### Requirement: 注入 JS MUST NOT 保留已失效的 CSS-module 哈希锚点
+
+注入 JS SHALL NOT 用 `_2H3hWW_root` / `_2H3hWW_collapsed` / `BynINW_` / `Dc7zOa_root` 等旧哈希判据；
+侧栏根/侧栏态 SHALL 只用 `window.__bwSbEl` 与几何/属性判据。
+
+#### Scenario: 清理后行为不变
+
+- **WHEN** 删除 9 处旧哈希判据后跑语法闸与 headless 展开/收起
+- **THEN** SYNTAX_OK；0.45↔0.92、z 90↔auto、__bwDbg sb=hHd-Xa_root@280、无异常
+
+### Requirement: 会话切换 SHALL 触发 bwCmpFix 复检（F4）
+
+`bwSess` 检测到 `data-conversation-session` 变化 SHALL 调 `window.__bwCmpFixTick()`（bwCmpFix 事件化后对 SPA 切会话空白草稿的兜底）。
+
+#### Scenario: 切会话时空白草稿卡片被复检
+
+- **WHEN** bwSess 发现会话 id 变化
+- **THEN** 调一次 __bwCmpFixTick（若存在）
+
+### Requirement: 纱罩 SHALL 只在色相桶变化时重写
+
+updVeil SHALL 用元素 expando `v.__dshVeilBg` 判同桶（MUST NOT 用 CSSOM 序列化字符串 indexOf）。
+
+#### Scenario: 纱罩同桶不重写
+
+- **WHEN** 连续两次 updVeil 的色相桶相同
+- **THEN** 不重写 v.style.cssText；桶变化或元素新建时重写并设 v.__dshVeilBg
+
+### Requirement: 悬浮鲸鱼钮的 logo SHALL 只取自 sidebar.brand.mark slot
+
+bwFab 的 logo 克隆 SHALL 只认 `[data-slot='sidebar.brand.mark']` 内的 svg/img，MUST NOT 用 sidebar 里第一个 img/svg 兜底
+（慢加载时会克隆到账号头像）。brand mark 未出现时 SHALL 保留 🐳 并重试（400ms × ≤20 次），MUST NOT 提前设 __bwLogo。
+
+#### Scenario: 慢加载时不会克隆账号头像
+
+- **WHEN** brand mark 未渲染、sidebar 里已有一个 img（账号头像）时注入 JS
+- **THEN** fab 文本仍为 🐳、hasImg=false、__bwLogo=false，并开始 400ms 重试
+
+#### Scenario: brand mark 出现后自动换上正确 logo
+
+- **WHEN** 之后 brand mark 渲染出来
+- **THEN** 1.2s 内 fab hasSvg=true、text=''、__bwLogo=true

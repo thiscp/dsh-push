@@ -52,7 +52,7 @@ DSH 宿主进程
 - 历史链路（已退役，别再配）：`hooks.json` 的 Stop/PreToolUse → `deploy/{work|windows}/dsh-ntfy-push`，作答走 `deploy/work/dsh-answer-bridge.mjs`。旧 hook 必须保持退役（现在是 `{"hooks":{}}`），否则双推
 - 全部凭据走外部文件，不入库（见 `deploy/README.md`）
 
-## APP 功能一览（v1.34.22）
+## APP 功能一览（v1.34.27）
 
 - 推送接收：前台服务 + `BOOT_COMPLETED` 自启（Android 16 适配）+ WS 断线自动重连
 - 通知即答：问题在通知栏原生渲染（单选/多选/自填），提交后 DSH 任务当场继续；应用内快答浮窗 + ComfyUI 生成的六套立绘成功动画（透明背景 webp）

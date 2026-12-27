@@ -24,3 +24,8 @@
 ### Requirement: 纱罩 SHALL 只在色相桶变化时重写
 
 updVeil SHALL 用元素 expando `v.__dshVeilBg` 判同桶（MUST NOT 用 CSSOM 序列化字符串 indexOf）。
+
+#### Scenario: 纱罩同桶不重写
+
+- **WHEN** 连续两次 updVeil 的色相桶相同
+- **THEN** 不重写 v.style.cssText；桶变化或元素新建时重写并设 v.__dshVeilBg
